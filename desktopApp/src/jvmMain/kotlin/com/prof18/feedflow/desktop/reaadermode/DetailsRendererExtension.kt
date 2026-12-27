@@ -45,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.desktop.controls.claimsReaderTaps
 import com.prof18.feedflow.desktop.ui.ConditionalAnimatedVisibility
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.components.DesktopDesignTokens
@@ -142,6 +143,7 @@ private fun DetailsSummary(
                     shape = shape,
                 )
                 .hoverable(interactionSource)
+                .claimsReaderTaps()
                 .onPointerPress { focusedByPointer = true }
                 .onFocusChanged { focusedByPointer = focusedByPointer && it.hasFocus }
                 .clickable(

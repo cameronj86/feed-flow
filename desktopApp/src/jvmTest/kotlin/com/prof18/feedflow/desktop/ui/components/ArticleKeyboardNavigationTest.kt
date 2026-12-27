@@ -26,6 +26,8 @@ import com.prof18.feedflow.core.model.FeedItemUrlInfo
 import com.prof18.feedflow.core.model.FeedLayout
 import com.prof18.feedflow.core.model.SwipeActionType
 import com.prof18.feedflow.core.model.SwipeActions
+import com.prof18.feedflow.desktop.main.DesktopMenuCommands
+import com.prof18.feedflow.desktop.main.LocalDesktopMenuCommands
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.LocalSurfaceKeyFallback
 import com.prof18.feedflow.desktop.ui.SurfaceKeyFallback
@@ -208,7 +210,12 @@ class ArticleKeyboardNavigationTest(private val layout: FeedLayout) {
 
         rule.runOnIdle { assertTrue(fallback.keyPressed(Key.DirectionDown)) }
         rule.onNodeWithTag("article_row_keyboard_0").assertIsFocused()
-        rule.runOnIdle { assertFalse(fallback.keyPressed(Key.A)) }
+        rule.runOnIdle {
+            assertFalse(fallback.keyPressed(Key.A))
+            assertTrue(fallback.keyPressed(Key.J))
+            // Its key code is the ASCII code of "j".
+            assertFalse(fallback.keyPressed(Key.NumPadMultiply))
+        }
     }
 
     @Test
@@ -257,6 +264,31 @@ class ArticleKeyboardNavigationTest(private val layout: FeedLayout) {
         rule.runOnIdle { assertEquals(listOf(last), clicked) }
     }
 
+    @Test
+    fun `letter keys move, open and go back like the arrows`() {
+        val selected = mutableListOf<String>()
+        val clicked = mutableListOf<String>()
+        var backCount = 0
+        setKeyboardList(
+            onKeyboardArticleSelected = { selected += it.id },
+            onFeedItemClick = { clicked += it.id },
+            menuCommands = DesktopMenuCommands().apply { focusSidebar = { backCount++ } },
+        )
+        fun row(index: Int) = rule.onNodeWithTag("article_row_keyboard_$index")
+        row(0).requestFocus()
+
+        row(0).performKeyInput { pressKey(Key.J) }
+        row(1).assertIsFocused().performKeyInput { pressKey(Key.J) }
+        row(2).assertIsFocused().performKeyInput { pressKey(Key.K) }
+        row(1).assertIsFocused()
+        rule.runOnIdle { assertEquals(listOf("keyboard_1", "keyboard_2", "keyboard_1"), selected) }
+
+        row(1).performKeyInput { pressKey(Key.L) }
+        rule.runOnIdle { assertEquals(listOf("keyboard_1"), clicked) }
+        row(1).performKeyInput { pressKey(Key.H) }
+        rule.runOnIdle { assertEquals(1, backCount) }
+    }
+
     private fun setKeyboardList(
         focusArticleId: () -> String? = { null },
         onArticleFocused: () -> Unit = {},
@@ -264,6 +296,7 @@ class ArticleKeyboardNavigationTest(private val layout: FeedLayout) {
         keyFallback: SurfaceKeyFallback? = null,
         hiddenIds: () -> Set<String> = { emptySet() },
         onFeedItemClick: (FeedItemUrlInfo) -> Unit = {},
+        menuCommands: DesktopMenuCommands = DesktopMenuCommands(),
     ) {
         val items = (0 until ITEM_COUNT).map { index ->
             ArticleRowTest.article.copy(
@@ -276,6 +309,7 @@ class ArticleKeyboardNavigationTest(private val layout: FeedLayout) {
             CompositionLocalProvider(
                 LocalFeedFlowStrings provides EnFeedFlowStrings,
                 LocalSurfaceKeyFallback provides keyFallback,
+                LocalDesktopMenuCommands provides menuCommands,
             ) {
                 FeedFlowTheme(darkTheme = true, useOledTheme = true) {
                     Box(Modifier.size(width = 720.dp, height = 280.dp)) {

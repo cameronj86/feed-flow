@@ -21,6 +21,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.desktop.controls.ControlAction
+import com.prof18.feedflow.desktop.controls.Controls
 import com.prof18.feedflow.desktop.ui.LocalReduceMotion
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +65,55 @@ class ReaderKeyboardScrollComposeTest {
         rule.runOnIdle { assertTrue(scrollState.value > 0) }
         reader.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Spacebar) } }
         rule.runOnIdle { assertEquals(0, scrollState.value) }
+    }
+
+    @Test
+    fun `letter keys page the article, do nothing on l and run the other actions`() {
+        val scrollState = ScrollState(0)
+        val commands = mutableListOf<ControlAction>()
+        var backCount = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                val readerControls = ReaderControls(
+                    controls = Controls.Default,
+                    canScroll = true,
+                    scroller = rememberReaderScroller(scrollState, enabled = true),
+                    onBack = { backCount++ },
+                    runCommand = { commands.add(it) },
+                )
+                Box(
+                    Modifier.size(width = 400.dp, height = 300.dp)
+                        .testTag(TAG)
+                        .onKeyEvent(readerControls::onKey)
+                        .focusable(),
+                ) {
+                    Column(Modifier.verticalScroll(scrollState)) {
+                        repeat(LINE_COUNT) { BasicText("Line $it", Modifier.height(40.dp)) }
+                    }
+                }
+            }
+        }
+        val reader = rule.onNodeWithTag(TAG)
+        reader.requestFocus()
+
+        reader.performKeyInput { pressKey(Key.J) }
+        val page = rule.runOnIdle { scrollState.value }
+        assertTrue(page > 0)
+        reader.performKeyInput { pressKey(Key.L) }
+        rule.runOnIdle { assertEquals(page, scrollState.value) }
+        reader.performKeyInput { pressKey(Key.K) }
+        rule.runOnIdle { assertEquals(0, scrollState.value) }
+
+        commands.clear()
+        reader.performKeyInput {
+            pressKey(Key.O)
+            withKeyDown(Key.ShiftLeft) { pressKey(Key.B) }
+            pressKey(Key.H)
+        }
+        rule.runOnIdle {
+            assertEquals(listOf(ControlAction.OpenInBrowser, ControlAction.OpenInAlternativeBrowser), commands)
+            assertEquals(1, backCount)
+        }
     }
 
     private companion object {

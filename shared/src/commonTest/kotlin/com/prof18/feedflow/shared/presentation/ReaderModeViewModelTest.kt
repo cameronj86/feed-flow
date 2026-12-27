@@ -498,6 +498,19 @@ class ReaderModeViewModelTest : KoinTestBase() {
     }
 
     @Test
+    fun `deleting the open article opens the next one and leaves the list`() = runTest {
+        val feedItems = seedFeedItems()
+        viewModel.loadReaderContent(feedItems[1].toUrlInfo())
+
+        viewModel.deleteCurrentArticle()
+        advanceUntilIdle()
+
+        assertEquals(feedItems[2].id, viewModel.currentArticleState.value?.id)
+        assertFalse(feedStateRepository.feedState.value.any { it.id == feedItems[1].id })
+        assertFalse(viewModel.canNavigateToNextState.value)
+    }
+
+    @Test
     fun `reader navigation asks the timeline to reveal the new article`() = runTest {
         val feedItems = seedFeedItems()
 

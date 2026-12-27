@@ -10,8 +10,11 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
@@ -136,6 +139,23 @@ internal fun DesktopHomeWorkspace(
         }
         val toggleSidebar = sidebarMenuCommands(layout, state, drawerState)
         val sidebarShown = isSidebarShown(layout, drawerState.isOpen)
+        var filterToFocus by remember { mutableStateOf<FeedFilter?>(null) }
+        FocusOpenedFeedEffect(
+            filter = filterToFocus,
+            displayState = displayState,
+            onFocusArticle = {
+                filterToFocus = null
+                onListFocusArticleIdChange(it)
+            },
+        )
+        val selectFilter: (FeedFilter) -> Unit = { filter ->
+            feedManagementActions.onFeedFilterSelected(filter)
+            scope.launch {
+                listState.scrollToItemConditionally(0, reduceMotionEnabled = reduceMotion)
+            }
+            // On its own: a feed switch interrupts the scroll above.
+            scope.launch { drawerState.close() }
+        }
         val drawerContent: @Composable () -> Unit = {
             Box(
                 Modifier.fillMaxSize()
@@ -145,13 +165,13 @@ internal fun DesktopHomeWorkspace(
                 DesktopFeedSidebar(
                     displayState = displayState,
                     feedManagementActions = feedManagementActions,
-                    onFeedFilterSelected = { filter: FeedFilter ->
-                        feedManagementActions.onFeedFilterSelected(filter)
-                        scope.launch {
-                            listState.scrollToItemConditionally(0, reduceMotionEnabled = reduceMotion)
-                        }
-                        // On its own: a feed switch interrupts the scroll above.
-                        scope.launch { drawerState.close() }
+                    onFeedFilterSelected = { filter ->
+                        filterToFocus = null
+                        selectFilter(filter)
+                    },
+                    onOpenFromKeyboard = { filter ->
+                        filterToFocus = filter
+                        selectFilter(filter)
                     },
                 )
             }
@@ -239,6 +259,27 @@ internal fun DesktopHomeWorkspace(
         )
     }
 }
+
+// The list still shows the previous feed right after a switch, so focus waits for the new articles.
+@Composable
+private fun FocusOpenedFeedEffect(
+    filter: FeedFilter?,
+    displayState: HomeDisplayState,
+    onFocusArticle: (String) -> Unit,
+) {
+    val ready = filter != null && !displayState.isSwitchingFeed && displayState.currentFeedFilter.selects(filter)
+    val firstArticleId = displayState.feedItems.firstOrNull()?.id
+    SideEffect(ready, firstArticleId) {
+        if (ready && firstArticleId != null) onFocusArticle(firstArticleId)
+    }
+}
+
+private fun FeedFilter.selects(other: FeedFilter): Boolean =
+    if (this is FeedFilter.Source && other is FeedFilter.Source) {
+        feedSource.id == other.feedSource.id
+    } else {
+        this == other
+    }
 
 @Composable
 private fun ReaderPane(

@@ -73,6 +73,23 @@ class FeedActionsRepositoryLocalAccountTest : KoinTestBase() {
     }
 
     @Test
+    fun `a deleted article stays deleted when the feed is fetched again`() = runTest(testDispatcher) {
+        val feedSource = createFeedSource("source-1", "Test Feed")
+        databaseHelper.insertFeedSourceWithCategory(feedSource)
+        val deleted = buildFeedItem("item-1", "Article 1", 10000L, feedSource)
+        val kept = buildFeedItem("item-2", "Article 2", 9000L, feedSource)
+        databaseHelper.insertFeedItems(listOf(deleted, kept), lastSyncTimestamp = 0)
+        feedStateRepository.getFeeds()
+
+        feedActionsRepository.deleteArticle(FeedItemId(deleted.id))
+        assertEquals(listOf(kept.id), feedStateRepository.feedState.value.map { it.id })
+
+        databaseHelper.insertFeedItems(listOf(deleted, kept), lastSyncTimestamp = 1)
+        feedStateRepository.getFeeds()
+        assertEquals(listOf(kept.id), feedStateRepository.feedState.value.map { it.id })
+    }
+
+    @Test
     fun `deleteAll removes pending read status actions`() = runTest(testDispatcher) {
         val feedSource = createFeedSource("source-1", "Test Feed")
         databaseHelper.insertFeedSourceWithCategory(feedSource)

@@ -45,6 +45,9 @@ import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.utils.ContentDirection
+import com.prof18.feedflow.desktop.controls.SwipeDirection
+import com.prof18.feedflow.desktop.controls.claimsReaderTaps
+import com.prof18.feedflow.desktop.controls.touchScroll
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.LocalReduceMotion
 import com.prof18.feedflow.desktop.ui.components.DesktopDesignTokens
@@ -81,6 +84,7 @@ internal fun DesktopReaderContent(
     headlineFontFamily: FontFamily? = null,
     titleFontSize: Int = ReaderModeDefaults.TITLE_FONT_SIZE,
     scrollState: ScrollState = rememberScrollState(),
+    onSwipe: (SwipeDirection) -> Unit = {},
 ) {
     Box(
         modifier = modifier,
@@ -118,6 +122,7 @@ internal fun DesktopReaderContent(
                 headlineFontFamily = headlineFontFamily,
                 titleFontSize = titleFontSize,
                 scrollState = scrollState,
+                onSwipe = onSwipe,
             )
 
             is ReaderModeState.Success -> ReaderArticle(
@@ -137,6 +142,7 @@ internal fun DesktopReaderContent(
                 headlineFontFamily = headlineFontFamily,
                 titleFontSize = titleFontSize,
                 scrollState = scrollState,
+                onSwipe = onSwipe,
             ) {
                 val audioUrl = AudioEnclosure.validatedUrl(s.readerModeData.audioUrl)
                 if (audioUrl != null) {
@@ -181,6 +187,7 @@ private fun ReaderArticle(
     headlineFontFamily: FontFamily?,
     titleFontSize: Int,
     scrollState: ScrollState,
+    onSwipe: (SwipeDirection) -> Unit,
     modifier: Modifier = Modifier,
     body: (@Composable () -> Unit)? = null,
 ) {
@@ -189,6 +196,7 @@ private fun ReaderArticle(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .touchScroll(scrollState, onSwipe)
                 .verticalScroll(scrollState)
                 .testTag(READER_DOCUMENT_TAG),
             contentAlignment = Alignment.TopCenter,
@@ -217,7 +225,7 @@ private fun ReaderArticle(
                 }
             }
         }
-        FeedFlowVerticalScrollbar(scrollState)
+        FeedFlowVerticalScrollbar(scrollState, modifier = Modifier.claimsReaderTaps())
     }
 }
 

@@ -3,6 +3,9 @@ package com.prof18.feedflow.desktop.shortcuts
 import androidx.compose.ui.input.key.Key
 import com.prof18.feedflow.core.utils.DesktopOS
 import com.prof18.feedflow.core.utils.isMacOs
+import com.prof18.feedflow.desktop.controls.ControlAction
+import com.prof18.feedflow.desktop.controls.Controls
+import com.prof18.feedflow.desktop.controls.keysFor
 import com.prof18.feedflow.i18n.FeedFlowStrings
 
 /**
@@ -10,14 +13,19 @@ import com.prof18.feedflow.i18n.FeedFlowStrings
  *
  * Menu rows read [DesktopMenuShortcut]. The other rows describe keys handled inside the panes
  * (list, reader, sidebar, workspace, windows): change them together with those key handlers.
+ * [controls] adds the letter keys set in the controls file.
  */
-internal fun keyboardShortcutSections(os: DesktopOS, strings: FeedFlowStrings): List<ShortcutSection> = listOf(
+internal fun keyboardShortcutSections(
+    os: DesktopOS,
+    strings: FeedFlowStrings,
+    controls: Controls = Controls.Default,
+): List<ShortcutSection> = listOf(
     generalSection(os, strings),
     articleSection(os, strings),
-    articleListSection(os, strings),
-    readerSection(os, strings),
+    articleListSection(os, strings, controls.listKeys),
+    readerSection(os, strings, controls.readerKeys),
     searchSection(os, strings),
-    sidebarSection(os, strings),
+    sidebarSection(os, strings, controls.sidebarKeys),
     windowsSection(os, strings),
 )
 
@@ -51,20 +59,28 @@ private fun articleSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSe
     ),
 )
 
-private fun articleListSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSection(
+private fun articleListSection(
+    os: DesktopOS,
+    strings: FeedFlowStrings,
+    keys: Map<Char, ControlAction>,
+) = ShortcutSection(
     title = strings.shortcutsSectionArticleList,
     rows = listOf(
-        ShortcutRow(strings.shortcutsListMove, listOf(UP, DOWN)),
+        ShortcutRow(strings.shortcutsListMove, listOf(UP, DOWN) + keys.keysFor(ControlAction.Up, ControlAction.Down)),
         ShortcutRow(strings.shortcutsListPage, listOf(PAGE_UP, PAGE_DOWN)),
         ShortcutRow(strings.shortcutsListEnds, listOf(HOME, END)),
-        ShortcutRow(strings.shortcutsListOpen, listOf(enter(os))),
+        ShortcutRow(strings.shortcutsListOpen, listOf(enter(os)) + keys.keysFor(ControlAction.Open)),
         ShortcutRow(strings.shortcutsContextMenu, contextMenuKeys(os)),
     ),
 )
 
-private fun readerSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSection(
+private fun readerSection(
+    os: DesktopOS,
+    strings: FeedFlowStrings,
+    keys: Map<Char, ControlAction>,
+) = ShortcutSection(
     title = strings.shortcutsSectionReader,
-    rows = listOf(
+    rows = listOfNotNull(
         ShortcutRow(strings.shortcutsReaderScroll, listOf(UP, DOWN)),
         ShortcutRow(
             strings.shortcutsReaderPage,
@@ -73,7 +89,7 @@ private fun readerSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSec
                 ShortcutKeys(Key.Spacebar, shift = true).label(os),
                 PAGE_DOWN,
                 PAGE_UP,
-            ),
+            ) + keys.keysFor(ControlAction.PageDown, ControlAction.PageUp),
         ),
         // ReaderKeyboardScroll reads only the meta modifier, so ⌘↑ and ⌘↓ exist on macOS only.
         ShortcutRow(
@@ -90,7 +106,11 @@ private fun readerSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSec
             },
         ),
         ShortcutRow(strings.shortcutsReaderPreviousNext, listOf(LEFT, RIGHT)),
-        ShortcutRow(strings.shortcutsReaderBack, listOf(esc(os))),
+        ShortcutRow(strings.shortcutsReaderBack, listOf(esc(os)) + keys.keysFor(ControlAction.Back)),
+        ShortcutRow(
+            strings.shortcutsReaderAlternativeBrowser,
+            keys.keysFor(ControlAction.OpenInAlternativeBrowser),
+        ).takeIf { it.keys.isNotEmpty() },
     ),
 )
 
@@ -105,10 +125,14 @@ private fun searchSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSec
     ),
 )
 
-private fun sidebarSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSection(
+private fun sidebarSection(
+    os: DesktopOS,
+    strings: FeedFlowStrings,
+    keys: Map<Char, ControlAction>,
+) = ShortcutSection(
     title = strings.shortcutsSectionSidebar,
     rows = listOf(
-        ShortcutRow(strings.shortcutsSidebarOpen, listOf(enter(os))),
+        ShortcutRow(strings.shortcutsSidebarOpen, listOf(enter(os)) + keys.keysFor(ControlAction.Open)),
         ShortcutRow(
             strings.shortcutsSidebarAddToSelection,
             listOf(command(os, Key.Enter).label(os), command(os, Key.Spacebar).label(os)),
@@ -122,7 +146,10 @@ private fun sidebarSection(os: DesktopOS, strings: FeedFlowStrings) = ShortcutSe
         ),
         ShortcutRow(strings.shortcutsSidebarClear, listOf(esc(os))),
         ShortcutRow(strings.shortcutsSidebarCloseOverlay, listOf(esc(os))),
-        ShortcutRow(strings.shortcutsSidebarMove, listOf(UP, DOWN)),
+        ShortcutRow(
+            strings.shortcutsSidebarMove,
+            listOf(UP, DOWN) + keys.keysFor(ControlAction.Up, ControlAction.Down),
+        ),
         ShortcutRow(strings.shortcutsSidebarCollapseExpand, listOf(LEFT, RIGHT)),
         ShortcutRow(
             strings.shortcutsSidebarExtendSelection,

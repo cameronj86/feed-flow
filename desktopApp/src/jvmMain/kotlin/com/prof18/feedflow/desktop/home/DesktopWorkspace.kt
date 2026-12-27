@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.prof18.feedflow.desktop.main.LocalDesktopMenuCommands
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import java.awt.Cursor
@@ -70,6 +73,12 @@ internal fun DesktopWorkspace(
         1.takeIf { layout.listWidth > 0.dp },
         2.takeIf { layout.readerWidth > 0.dp },
     )
+    val menuCommands = LocalDesktopMenuCommands.current
+    SideEffect(layout.isSidebarDocked) {
+        val focusSidebar: () -> Unit = { paneRequesters[0].requestFocus() }
+        menuCommands.focusSidebar = focusSidebar.takeIf { layout.isSidebarDocked }
+    }
+    DisposableEffect(menuCommands) { onDispose { menuCommands.focusSidebar = null } }
     fun paneFocus(index: Int): Modifier = Modifier
         .focusRequester(paneRequesters[index])
         .onFocusChanged { if (it.hasFocus) focusedPane = index }

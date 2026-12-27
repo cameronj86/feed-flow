@@ -474,6 +474,7 @@
     <string name="shortcuts_reader_ends">Go to the top or bottom of the article</string>
     <string name="shortcuts_reader_previous_next">Previous or next article</string>
     <string name="shortcuts_reader_back">Return to the article list</string>
+    <string name="shortcuts_reader_alternative_browser">Open in the alternative browser</string>
     <string name="shortcuts_search_back">Leave search and return to the article list</string>
     <string name="shortcuts_search_settings">Search settings (in the Settings window)</string>
     <string name="shortcuts_settings_results">Move through settings search results and open one</string>
@@ -574,6 +575,10 @@
     <string name="settings_theme_oled">Black</string>
     <string name="icloud_connection_error">Couldn\'t connect to iCloud. Check that you\'re signed in, iCloud Drive is on, and you have free space. Error code: %s</string>
     <string name="delete_feed_confirmation_message">Are you sure you want to delete this feed? This action cannot be undone.</string>
+    <string name="delete_article_title">Delete article?</string>
+    <string name="delete_article_message">The article won\'t come back when the feed refreshes. This action cannot be undone.</string>
+    <string name="alternative_browser_not_set">Couldn\'t open the app chooser. Set browser.alternative in controls.conf.</string>
+    <string name="controls_file_problem">Couldn\'t read some lines in controls.conf, so their defaults are used: %s</string>
     <string name="delete_feed_button">Delete feed</string>
     <string name="delete_all_feeds_in_category">Delete all feeds</string>
     <string name="delete_all_feeds_confirmation_message">Are you sure you want to delete all feeds in this category? This action cannot be undone.</string>

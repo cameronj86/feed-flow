@@ -3,6 +3,7 @@ package com.prof18.feedflow.desktop.di
 import coil3.PlatformContext
 import com.prof18.feedflow.desktop.BrowserManager
 import com.prof18.feedflow.desktop.DesktopConfig
+import com.prof18.feedflow.desktop.controls.ControlsRepository
 import com.prof18.feedflow.desktop.telemetry.TelemetryDeckClient
 import com.prof18.feedflow.desktop.ui.coilImageLoader
 import com.prof18.feedflow.desktop.ui.imageCacheDirectory
@@ -43,6 +44,10 @@ object DI {
                         BrowserManager(
                             settingsRepository = get(),
                         )
+                    }
+
+                    single {
+                        ControlsRepository(dispatcherProvider = get())
                     }
 
                     single<Notifier> {

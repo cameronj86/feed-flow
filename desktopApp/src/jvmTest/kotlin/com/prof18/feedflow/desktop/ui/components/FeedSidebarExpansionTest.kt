@@ -5,11 +5,16 @@ package com.prof18.feedflow.desktop.ui.components
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import com.prof18.feedflow.core.model.CategoryId
 import com.prof18.feedflow.core.model.CategoryName
@@ -171,6 +176,49 @@ class FeedSidebarExpansionTest {
             .assertExists()
         // Only the empty category gets the hint, so exactly one node shows it.
         rule.onNodeWithText(EnFeedFlowStrings.emptyCategoryHint, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `letter keys walk the tree, collapse a category and open a feed`() {
+        val opened = mutableListOf<FeedFilter>()
+        val fixture = sidebarFixture()
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalFeedFlowStrings provides EnFeedFlowStrings,
+                LocalDesktopFeedTreeState provides DesktopFeedTreeState(),
+                LocalReduceMotion provides true,
+            ) {
+                FeedFlowTheme(darkTheme = false, useOledTheme = false) {
+                    FeedSidebar(
+                        displayState = fixture.displayState,
+                        feedManagementActions = fixture.managementActions,
+                        onFeedFilterSelected = {},
+                        onOpenFromKeyboard = opened::add,
+                        modifier = Modifier.requiredSize(width = 360.dp, height = 600.dp),
+                    )
+                }
+            }
+        }
+        fun press(key: Key) {
+            rule.onNode(isFocused()).performKeyInput { pressKey(key) }
+            rule.waitForIdle()
+        }
+        rule.onNodeWithText(EnFeedFlowStrings.drawerTitleBookmarks).requestFocus()
+
+        press(Key.J)
+        press(Key.L)
+        press(Key.J)
+        press(Key.K)
+        press(Key.L)
+        rule.runOnIdle {
+            assertEquals("expansion-feed-0", (opened.single() as FeedFilter.Source).feedSource.id)
+        }
+
+        press(Key.H)
+        SOURCE_TITLES.forEach { rule.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist() }
+        press(Key.K)
+        press(Key.L)
+        rule.runOnIdle { assertEquals(FeedFilter.Bookmarks, opened.last()) }
     }
 
     private fun sourceBounds(): Map<String, androidx.compose.ui.geometry.Rect> = SOURCE_TITLES.associateWith { title ->

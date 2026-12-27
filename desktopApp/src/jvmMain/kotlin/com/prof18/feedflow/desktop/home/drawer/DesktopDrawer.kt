@@ -40,10 +40,14 @@ import com.prof18.feedflow.core.model.DrawerItem
 import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.FeedSourceCategory
+import com.prof18.feedflow.desktop.controls.LocalControls
+import com.prof18.feedflow.desktop.controls.actionFor
+import com.prof18.feedflow.desktop.controls.touchScroll
 import com.prof18.feedflow.desktop.home.DesktopFeedSelectionState
 import com.prof18.feedflow.desktop.home.projectDesktopFeedTree
 import com.prof18.feedflow.desktop.home.rememberDesktopFeedTreeState
 import com.prof18.feedflow.desktop.home.reorderVisibleFeeds
+import com.prof18.feedflow.desktop.main.LocalDesktopMenuCommands
 import com.prof18.feedflow.desktop.ui.FeedManagementActions
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.LocalReduceMotion
@@ -68,6 +72,7 @@ fun DesktopDrawer(
     onFeedFilterSelected: (FeedFilter) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(DesktopDesignTokens.spaceSection),
+    onOpenFromKeyboard: (FeedFilter) -> Unit = onFeedFilterSelected,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val listState = rememberLazyListState()
@@ -211,6 +216,19 @@ fun DesktopDrawer(
         }
     }
 
+    val controls = LocalControls.current
+    val menuCommands = LocalDesktopMenuCommands.current
+    fun openRow(key: String) {
+        val filter = when (key) {
+            "timeline" -> FeedFilter.Timeline
+            "read" -> FeedFilter.Read
+            "bookmarks" -> FeedFilter.Bookmarks
+            else -> latestFeedSources[key.removePrefix("feed:")]?.let(FeedFilter::Source) ?: return
+        }
+        selection = DesktopFeedSelectionState()
+        onOpenFromKeyboard(filter)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -241,9 +259,15 @@ fun DesktopDrawer(
             modifier = Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { dragState.updateListBounds(it) }
+                .touchScroll(listState)
                 .onPreviewKeyEvent { event ->
-                    keyboard.handle(event, keyboardRows, treeState) { id, toggle ->
-                        latestFeedSources[id]?.let { onFeedSourceClick(it, toggle, true) }
+                    val action = controls.sidebarKeys.actionFor(event)
+                    if (action != null) {
+                        keyboard.handle(action, keyboardRows, treeState, ::openRow) || menuCommands.run(action)
+                    } else {
+                        keyboard.handle(event, keyboardRows, treeState) { id, toggle ->
+                            latestFeedSources[id]?.let { onFeedSourceClick(it, toggle, true) }
+                        }
                     }
                 },
             verticalArrangement = Arrangement.Top,

@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.prof18.feedflow.core.utils.getDesktopOS
 import com.prof18.feedflow.core.utils.isMacOs
+import com.prof18.feedflow.desktop.controls.ControlAction
 import com.prof18.feedflow.desktop.home.DesktopFeedTreeProjection
 import com.prof18.feedflow.desktop.home.DesktopFeedTreeState
 import kotlinx.coroutines.CoroutineScope
@@ -48,38 +49,67 @@ internal class DesktopFeedTreeKeyboard(
     ): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         val index = rows.indexOfFirst { it.key == focusedKey }
-        val row = rows.getOrNull(index) ?: return false
+        if (index < 0) return false
         return when (event.key) {
             Key.DirectionDown, Key.DirectionUp -> {
-                val delta = if (event.key == Key.DirectionDown) 1 else -1
-                val next = rows[(index + delta).coerceIn(rows.indices)]
-                focus(next)
+                val next = move(rows, index, if (event.key == Key.DirectionDown) 1 else -1)
                 if (event.isShiftPressed && next.key.startsWith("feed:")) {
                     val toggle = if (getDesktopOS().isMacOs()) event.isMetaPressed else event.isCtrlPressed
                     onRangeFocus(next.key.removePrefix("feed:"), toggle)
                 }
                 true
             }
-            Key.DirectionLeft -> {
-                val section = row.sectionKey ?: row.parentKey
-                if (section != null) {
-                    rows.firstOrNull { it.key == section }?.let(::focus)
-                    treeState.setExpanded(section, false)
-                }
-                section != null
-            }
-            Key.DirectionRight -> {
-                if (row.sectionKey != null) {
-                    if (treeState.isExpanded(row.sectionKey)) {
-                        rows.getOrNull(index + 1)?.takeIf { it.parentKey == row.sectionKey }?.let(::focus)
-                    } else {
-                        treeState.setExpanded(row.sectionKey, true)
-                    }
-                }
-                row.sectionKey != null
-            }
+            Key.DirectionLeft -> collapse(rows, index, treeState)
+            Key.DirectionRight -> expand(rows, index, treeState)
             else -> false
         }
+    }
+
+    /** Runs a configured key. False when nothing here has focus or the action isn't about the tree. */
+    fun handle(
+        action: ControlAction,
+        rows: List<DesktopFeedTreeKeyboardRow>,
+        treeState: DesktopFeedTreeState,
+        onOpen: (String) -> Unit,
+    ): Boolean {
+        val index = rows.indexOfFirst { it.key == focusedKey }
+        if (index < 0) return false
+        when (action) {
+            ControlAction.Down -> move(rows, index, 1)
+            ControlAction.Up -> move(rows, index, -1)
+            ControlAction.Open -> if (!expand(rows, index, treeState)) onOpen(rows[index].key)
+            ControlAction.Back -> collapse(rows, index, treeState)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun move(rows: List<DesktopFeedTreeKeyboardRow>, index: Int, delta: Int): DesktopFeedTreeKeyboardRow =
+        rows[(index + delta).coerceIn(rows.indices)].also(::focus)
+
+    private fun collapse(
+        rows: List<DesktopFeedTreeKeyboardRow>,
+        index: Int,
+        treeState: DesktopFeedTreeState,
+    ): Boolean {
+        val section = rows[index].sectionKey ?: rows[index].parentKey ?: return false
+        rows.firstOrNull { it.key == section }?.let(::focus)
+        treeState.setExpanded(section, false)
+        return true
+    }
+
+    private fun expand(
+        rows: List<DesktopFeedTreeKeyboardRow>,
+        index: Int,
+        treeState: DesktopFeedTreeState,
+    ): Boolean {
+        val section = rows[index].sectionKey ?: return false
+        if (treeState.isExpanded(section)) {
+            rows.getOrNull(index + 1)?.takeIf { it.parentKey == section }?.let(::focus)
+        } else {
+            treeState.setExpanded(section, true)
+        }
+        return true
     }
 
     private fun focus(row: DesktopFeedTreeKeyboardRow) {

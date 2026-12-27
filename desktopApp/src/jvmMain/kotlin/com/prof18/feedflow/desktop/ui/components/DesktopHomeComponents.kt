@@ -46,11 +46,13 @@ internal fun DesktopFeedSidebar(
     feedManagementActions: FeedManagementActions,
     onFeedFilterSelected: (FeedFilter) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFromKeyboard: (FeedFilter) -> Unit = onFeedFilterSelected,
 ) {
     FeedSidebar(
         displayState = displayState,
         feedManagementActions = feedManagementActions,
         onFeedFilterSelected = onFeedFilterSelected,
+        onOpenFromKeyboard = onOpenFromKeyboard,
         modifier = modifier,
     )
 }

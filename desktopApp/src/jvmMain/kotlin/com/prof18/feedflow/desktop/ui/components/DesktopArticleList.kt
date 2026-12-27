@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -59,6 +60,13 @@ import com.prof18.feedflow.core.model.FeedItemUrlTitle
 import com.prof18.feedflow.core.model.FeedLayout
 import com.prof18.feedflow.core.model.SwipeActions
 import com.prof18.feedflow.core.model.VisibleFeedItem
+import com.prof18.feedflow.desktop.controls.ControlAction
+import com.prof18.feedflow.desktop.controls.LocalControls
+import com.prof18.feedflow.desktop.controls.boundTo
+import com.prof18.feedflow.desktop.controls.letter
+import com.prof18.feedflow.desktop.controls.touchScroll
+import com.prof18.feedflow.desktop.main.DesktopMenuCommands
+import com.prof18.feedflow.desktop.main.LocalDesktopMenuCommands
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.LocalReduceMotion
 import com.prof18.feedflow.desktop.ui.LocalSurfaceKeyFallback
@@ -195,6 +203,11 @@ internal fun DesktopArticleList(
                 .collect { if (it != null) latestRequestMore() }
         }
 
+        val controls = LocalControls.current
+        val menuCommands = LocalDesktopMenuCommands.current
+        val touchModifier = Modifier.touchScroll(if (useGrid) gridState else listState) { swipe ->
+            controls.listSwipes[swipe]?.let(menuCommands::run)
+        }
         var keyScroll by remember { mutableStateOf<Job?>(null) }
         val bringIntoViewSpec = remember { KeyboardBringIntoViewSpec { keyScroll?.isActive == true } }
         val keyboardModifier = rememberArticleKeyboardModifier(
@@ -216,6 +229,9 @@ internal fun DesktopArticleList(
                 }
             },
             onOpenArticle = onFeedItemClick,
+            onOpenFocusedArticle = {
+                latestItems.firstOrNull { it.id == focusedId }?.let { onFeedItemClick(it.toArticleUrlInfo()) }
+            },
             requestFocus = { focusRequesters[it]?.requestFocus() },
             listState = listState,
             gridState = gridState,
@@ -265,7 +281,7 @@ internal fun DesktopArticleList(
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
             if (useGrid) {
                 LazyVerticalStaggeredGrid(
-                    modifier = keyboardModifier.fillMaxSize(),
+                    modifier = keyboardModifier.then(touchModifier).fillMaxSize(),
                     columns = StaggeredGridCells.Adaptive(minSize = GridCellWidth),
                     state = gridState,
                     contentPadding = PaddingValues(
@@ -295,7 +311,7 @@ internal fun DesktopArticleList(
                 }
             } else {
                 LazyColumn(
-                    modifier = keyboardModifier.fillMaxSize(),
+                    modifier = keyboardModifier.then(touchModifier).fillMaxSize(),
                     state = listState,
                     contentPadding = contentPadding,
                 ) {
@@ -345,6 +361,7 @@ private fun rememberArticleKeyboardModifier(
     focusTracking: ArticleFocusTracking,
     onKeyReleased: ((String) -> Unit)?,
     onOpenArticle: (FeedItemUrlInfo) -> Unit,
+    onOpenFocusedArticle: () -> Unit,
     requestFocus: (String) -> Unit,
     listState: LazyListState,
     gridState: LazyStaggeredGridState,
@@ -352,25 +369,31 @@ private fun rememberArticleKeyboardModifier(
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val latestIds by rememberUpdatedState(ids)
+    val listKeys = LocalControls.current.listKeys
+    val menuCommands = LocalDesktopMenuCommands.current
     return Modifier.onFocusChanged { focusTracking.listHasFocus = it.hasFocus }.onPreviewKeyEvent { event ->
+        val action = listKeys.boundTo(event)
+        val key = action.listKey() ?: event.key
         if (event.type == KeyEventType.KeyUp) {
-            val id = pendingOpen.id.takeIf { event.key in ArticleListKeys } ?: return@onPreviewKeyEvent false
+            val id = pendingOpen.id.takeIf { key in ArticleListKeys } ?: return@onPreviewKeyEvent false
             pendingOpen.id = null
             onKeyReleased?.invoke(id)
             return@onPreviewKeyEvent true
         }
-        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return@onPreviewKeyEvent false
-        if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
-            val opened = focusTracking.takeArticleLeftOpen() ?: return@onPreviewKeyEvent false
-            onOpenArticle(opened)
-            return@onPreviewKeyEvent true
+        if (!event.isPlainKeyDown()) return@onPreviewKeyEvent false
+        val handled = if (action != null) {
+            menuCommands.runInList(action) {
+                if (!focusTracking.openLeftArticle(onOpenArticle)) onOpenFocusedArticle()
+            }
+        } else {
+            event.isEnter() && focusTracking.openLeftArticle(onOpenArticle)
         }
-        val delta = articleFocusDelta(event.key, visibleArticles(ids, visibleKeys()).size, ids.size)
+        if (handled) return@onPreviewKeyEvent true
+        val delta = articleFocusDelta(key, visibleArticles(ids, visibleKeys()).size, ids.size)
             ?: return@onPreviewKeyEvent false
         val nextId = focusTracking.move(ids, focusedId, delta) ?: return@onPreviewKeyEvent false
         val index = ids.indexOf(nextId)
-        val animate = !reduceMotion && event.key != Key.MoveHome && event.key != Key.MoveEnd
+        val animate = !reduceMotion && key != Key.MoveHome && key != Key.MoveEnd
         onFocusedIdChange(nextId)
         pendingOpen.id = nextId
         keyScroll?.cancel()
@@ -387,6 +410,35 @@ private fun rememberArticleKeyboardModifier(
         )
         true
     }
+}
+
+private fun KeyEvent.isPlainKeyDown() =
+    type == KeyEventType.KeyDown && !isCtrlPressed && !isAltPressed && !isMetaPressed
+
+private fun KeyEvent.isEnter() = key == Key.Enter || key == Key.NumPadEnter
+
+private fun ArticleFocusTracking.openLeftArticle(onOpenArticle: (FeedItemUrlInfo) -> Unit): Boolean =
+    takeArticleLeftOpen()?.also(onOpenArticle) != null
+
+/** Runs [action] unless it moves the focused row, which [listKey] covers. */
+private fun DesktopMenuCommands.runInList(action: ControlAction, onOpen: () -> Unit): Boolean = when (action) {
+    ControlAction.Back -> {
+        (focusSidebar ?: toggleSidebar)?.invoke()
+        true
+    }
+    ControlAction.Open -> {
+        onOpen()
+        true
+    }
+    else -> run(action)
+}
+
+private fun ControlAction?.listKey(): Key? = when (this) {
+    ControlAction.Down -> Key.DirectionDown
+    ControlAction.Up -> Key.DirectionUp
+    ControlAction.PageDown -> Key.PageDown
+    ControlAction.PageUp -> Key.PageUp
+    else -> null
 }
 
 // The article the last list key moved to. It opens once the key is released, so a held key loads only the one it
@@ -566,9 +618,10 @@ private fun SurfaceKeyFallbackEffect(
     val latestVisibleKeys by rememberUpdatedState(visibleKeys)
     val latestFocusedId by rememberUpdatedState(focusedId)
     val latestOnTarget by rememberUpdatedState(onTarget)
+    val listKeys by rememberUpdatedState(LocalControls.current.listKeys)
     DisposableEffect(fallback) {
         val unregister = fallback.register { key ->
-            if (key !in ArticleListKeys) return@register false
+            if (key !in ArticleListKeys && key.letter()?.let(listKeys::get).listKey() == null) return@register false
             val visible = latestVisibleKeys().filterIsInstance<ArticleKey>().map { it.id }
             val target = latestFocusedId?.takeIf { it in visible } ?: visible.firstOrNull()
                 ?: return@register false
