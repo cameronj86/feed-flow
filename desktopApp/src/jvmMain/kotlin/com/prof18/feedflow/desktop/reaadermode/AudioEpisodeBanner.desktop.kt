@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.desktop.controls.claimsReaderTaps
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
@@ -44,6 +45,7 @@ internal fun AudioEpisodeBanner(
             .fillMaxWidth()
             .clip(shape)
             .border(width = 1.dp, color = JewelTheme.globalColors.borders.normal, shape = shape)
+            .claimsReaderTaps()
             .clickable(role = Role.Button, onClick = onOpenAudio)
             .testTag(READER_AUDIO_BANNER_TAG)
             .semantics(mergeDescendants = true) {

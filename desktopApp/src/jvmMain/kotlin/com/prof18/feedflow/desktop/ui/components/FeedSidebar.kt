@@ -20,6 +20,7 @@ internal fun FeedSidebar(
     feedManagementActions: FeedManagementActions,
     onFeedFilterSelected: (FeedFilter) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFromKeyboard: (FeedFilter) -> Unit = onFeedFilterSelected,
 ) {
     Column(
         modifier.fillMaxSize()
@@ -30,6 +31,7 @@ internal fun FeedSidebar(
             displayState = displayState,
             feedManagementActions = feedManagementActions,
             onFeedFilterSelected = onFeedFilterSelected,
+            onOpenFromKeyboard = onOpenFromKeyboard,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(0.dp),
         )

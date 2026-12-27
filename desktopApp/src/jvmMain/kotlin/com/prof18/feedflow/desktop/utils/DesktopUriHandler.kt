@@ -2,13 +2,26 @@ package com.prof18.feedflow.desktop.utils
 
 import androidx.compose.ui.platform.UriHandler
 import com.prof18.feedflow.desktop.testing.DesktopE2eHooks
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.awt.Desktop
+import java.io.IOException
 import java.net.URI
+import java.util.concurrent.TimeUnit
 
 private val supportedExternalUriSchemes = setOf("http", "https", "mailto", "magnet")
 private const val WEB_AUTHORITY_SEPARATOR = "://"
 private const val MIN_PORT = 1
 private const val MAX_PORT = 65_535
+private const val PORTAL_TIMEOUT_SECONDS = 10L
+private const val ASK_FOR_APP = "{'ask': <true>}"
+private val openUriPortalCommand = listOf(
+    "gdbus", "call", "--session",
+    "--dest", "org.freedesktop.portal.Desktop",
+    "--object-path", "/org/freedesktop/portal/desktop",
+    "--method", "org.freedesktop.portal.OpenURI.OpenURI",
+    "''", // No parent window.
+)
 
 internal fun UriHandler.openUriSafely(url: String): Boolean {
     val openableUri = url.toOpenableDesktopUri() ?: return false
@@ -20,6 +33,47 @@ internal fun openDesktopUriSafely(url: String): Boolean {
     val openableUri = url.toOpenableDesktopUri() ?: return false
     if (DesktopE2eHooks.recordOpenedUri(openableUri)) return true
     return runCatching { Desktop.getDesktop().browse(URI(openableUri)) }.isSuccess
+}
+
+/** Starts [command] with [url] as its last argument, for a browser other than the system's default. */
+internal suspend fun openWithCommand(url: String, command: List<String>, dispatcher: CoroutineDispatcher): Boolean {
+    val openableUri = url.toOpenableDesktopUri() ?: return false
+    if (DesktopE2eHooks.recordOpenedUri(openableUri)) return true
+    return withContext(dispatcher) {
+        try {
+            ProcessBuilder(command + openableUri)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            true
+        } catch (_: IOException) {
+            false
+        }
+    }
+}
+
+/**
+ * Asks the Linux desktop portal to show its app chooser for [url]. It works inside Flatpak without extra
+ * permissions, where a browser can't be started by name.
+ */
+internal suspend fun openWithAppChooser(
+    url: String,
+    dispatcher: CoroutineDispatcher,
+    portalCommand: List<String> = openUriPortalCommand,
+): Boolean {
+    val openableUri = url.toOpenableDesktopUri() ?: return false
+    if (DesktopE2eHooks.recordOpenedUri(openableUri)) return true
+    return withContext(dispatcher) {
+        try {
+            val process = ProcessBuilder(portalCommand + listOf(openableUri, ASK_FOR_APP))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            process.waitFor(PORTAL_TIMEOUT_SECONDS, TimeUnit.SECONDS) && process.exitValue() == 0
+        } catch (_: IOException) {
+            false
+        }
+    }
 }
 
 internal fun String.toOpenableDesktopUri(): String? {

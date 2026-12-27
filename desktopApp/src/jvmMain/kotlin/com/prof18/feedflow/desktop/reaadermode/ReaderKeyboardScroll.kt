@@ -26,21 +26,33 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun rememberReaderScrollKeys(scrollState: ScrollState, enabled: Boolean): (KeyEvent) -> Boolean {
+    val scroller = rememberReaderScroller(scrollState, enabled)
+    return { event ->
+        event.type == KeyEventType.KeyDown && scroller(
+            event.key,
+            KeyModifiers(
+                shift = event.isShiftPressed,
+                meta = event.isMetaPressed,
+                ctrlOrAlt = event.isCtrlPressed || event.isAltPressed,
+            ),
+        )
+    }
+}
+
+/** Scrolls the article the way a key does, so taps and configured keys share its page size and animation. */
+@Composable
+internal fun rememberReaderScroller(scrollState: ScrollState, enabled: Boolean): (Key, KeyModifiers) -> Boolean {
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val lineStep = with(LocalDensity.current) { readerLineStep.roundToPx() }
     // While an animated scroll runs, the next key steps from where it is heading, so held keys do not fall short.
     val lastTarget = remember { mutableIntStateOf(0) }
     var keyScroll by remember { mutableStateOf<Job?>(null) }
-    return { event ->
-        val target = if (enabled && event.type == KeyEventType.KeyDown) {
+    return { key, modifiers ->
+        val target = if (enabled) {
             readerScrollTarget(
-                key = event.key,
-                modifiers = KeyModifiers(
-                    shift = event.isShiftPressed,
-                    meta = event.isMetaPressed,
-                    ctrlOrAlt = event.isCtrlPressed || event.isAltPressed,
-                ),
+                key = key,
+                modifiers = modifiers,
                 current = if (keyScroll?.isActive == true) lastTarget.intValue else scrollState.value,
                 max = scrollState.maxValue,
                 viewport = scrollState.viewportSize,
@@ -88,7 +100,11 @@ private fun metaArrowTarget(key: Key, max: Int): Int? = when (key) {
     else -> null
 }
 
-internal data class KeyModifiers(val shift: Boolean, val meta: Boolean, val ctrlOrAlt: Boolean)
+internal data class KeyModifiers(
+    val shift: Boolean = false,
+    val meta: Boolean = false,
+    val ctrlOrAlt: Boolean = false,
+)
 
 private val readerLineStep = 48.dp
 private const val READER_PAGE_FRACTION = 0.9f

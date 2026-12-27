@@ -524,19 +524,33 @@ class ReaderModeViewModel internal constructor(
                 canNavigateToNextMutableState.value = false
                 return@launch
             }
-            val source = articleNavigationRepository.listSourceOf(articleId)
-            val nextArticle = articleNavigationRepository.getNextArticle(articleId)?.toFeedItemUrlInfo()
-            if (nextArticle != null) {
-                feedActionsRepository.markAsRead(hashSetOf(FeedItemId(nextArticle.id)))
-                if (nextArticle.hasNoUrl() || nextArticle.canOpenWebReaderMode()) {
-                    loadReaderContent(nextArticle)
-                } else {
-                    showFallbackForArticle(nextArticle)
-                }
-                requestReveal(nextArticle.id, source)
+            openArticleAfter(articleId)
+        }
+    }
+
+    /** Deletes the open article and opens the next one. Without a next one, the caller closes the reader. */
+    fun deleteCurrentArticle() {
+        val articleId = currentArticleId ?: return
+        viewModelScope.launch {
+            openArticleAfter(articleId)
+            feedActionsRepository.deleteArticle(FeedItemId(articleId))
+            updateNavigationFlags()
+        }
+    }
+
+    private suspend fun openArticleAfter(articleId: String) {
+        val source = articleNavigationRepository.listSourceOf(articleId)
+        val nextArticle = articleNavigationRepository.getNextArticle(articleId)?.toFeedItemUrlInfo()
+        if (nextArticle != null) {
+            feedActionsRepository.markAsRead(hashSetOf(FeedItemId(nextArticle.id)))
+            if (nextArticle.hasNoUrl() || nextArticle.canOpenWebReaderMode()) {
+                loadReaderContent(nextArticle)
             } else {
-                canNavigateToNextMutableState.value = false
+                showFallbackForArticle(nextArticle)
             }
+            requestReveal(nextArticle.id, source)
+        } else {
+            canNavigateToNextMutableState.value = false
         }
     }
 

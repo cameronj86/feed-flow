@@ -35,8 +35,10 @@ import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +77,11 @@ import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ShownContentSource
 import com.prof18.feedflow.core.utils.getDesktopOS
+import com.prof18.feedflow.core.utils.isLinux
+import com.prof18.feedflow.desktop.controls.LocalControls
+import com.prof18.feedflow.desktop.controls.LocalReaderTapClaims
+import com.prof18.feedflow.desktop.controls.ReaderTapClaims
+import com.prof18.feedflow.desktop.controls.readerTaps
 import com.prof18.feedflow.desktop.di.DI
 import com.prof18.feedflow.desktop.home.toolbarHeight
 import com.prof18.feedflow.desktop.main.ArticleMenuCommands
@@ -84,6 +91,7 @@ import com.prof18.feedflow.desktop.ui.DesktopFeedbackDuration
 import com.prof18.feedflow.desktop.ui.DesktopFeedbackState
 import com.prof18.feedflow.desktop.ui.DesktopFeedbackTone
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
+import com.prof18.feedflow.desktop.ui.components.ConfirmationDialog
 import com.prof18.feedflow.desktop.ui.components.DesktopDesignTokens
 import com.prof18.feedflow.desktop.ui.components.DesktopPopupMenu
 import com.prof18.feedflow.desktop.ui.components.DesktopPopupMenuEntry
@@ -92,11 +100,14 @@ import com.prof18.feedflow.desktop.ui.components.floatingSurface
 import com.prof18.feedflow.desktop.ui.components.onPointerPress
 import com.prof18.feedflow.desktop.utils.copyToClipboard
 import com.prof18.feedflow.desktop.utils.openUriSafely
+import com.prof18.feedflow.desktop.utils.openWithAppChooser
+import com.prof18.feedflow.desktop.utils.openWithCommand
 import com.prof18.feedflow.shared.presentation.ReaderModeViewModel
 import com.prof18.feedflow.shared.presentation.model.ArticleReadState
 import com.prof18.feedflow.shared.utils.getArchiveISUrl
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
@@ -188,6 +199,8 @@ internal fun ReaderModeScreen(
             }
         }
     }
+    val openInAlternativeBrowser = alternativeBrowserOpener(scope, snackbarHostState)
+    var articleToDelete by remember(articleId) { mutableStateOf<String?>(null) }
     val menuCommands = LocalDesktopMenuCommands.current
     val articleCommands = articleId?.let { id ->
         ArticleMenuCommands(
@@ -204,6 +217,8 @@ internal fun ReaderModeScreen(
             onOpenInBrowser = articleUrl?.let { url -> { openExternalUrl(url) } },
             onCopyLink = articleUrl?.let { url -> { copyLink(url) } },
             onToggleReaderFullscreen = onToggleDetailFullscreen,
+            onOpenInAlternativeBrowser = articleUrl?.let(openInAlternativeBrowser),
+            onDelete = { articleToDelete = id },
         )
     }
     SideEffect { menuCommands.article = articleCommands }
@@ -219,9 +234,24 @@ internal fun ReaderModeScreen(
 
     val readerScrollState = rememberScrollState()
     // The no-content fallback has nothing to scroll.
-    val readerScrollKeys = rememberReaderScrollKeys(
-        scrollState = readerScrollState,
-        enabled = state !is ReaderModeState.ContentNotAvailable,
+    val canScroll = state !is ReaderModeState.ContentNotAvailable
+    val readerScrollKeys = rememberReaderScrollKeys(scrollState = readerScrollState, enabled = canScroll)
+    val scroller = rememberReaderScroller(scrollState = readerScrollState, enabled = canScroll)
+    val tapClaims = remember { ReaderTapClaims() }
+    val readerControls = ReaderControls(
+        controls = LocalControls.current,
+        canScroll = canScroll,
+        scroller = scroller,
+        onBack = { leaveReader(articleId, onEscape, navigateBack) },
+        runCommand = menuCommands::run,
+    )
+
+    DeleteArticleDialog(
+        articleId = articleToDelete,
+        closesReader = !canNavigateNext,
+        onDelete = readerModeViewModel::deleteCurrentArticle,
+        navigateBack = navigateBack,
+        onDismiss = { articleToDelete = null },
     )
 
     Box(
@@ -232,6 +262,7 @@ internal fun ReaderModeScreen(
             .focusable()
             .onKeyEvent { keyEvent -> handleEscapeKey(keyEvent, articleId, onEscape, navigateBack) }
             .onKeyEvent(readerScrollKeys)
+            .onKeyEvent(readerControls::onKey)
             .onKeyEvent { keyEvent ->
                 handleKeyEvent(
                     keyEvent = keyEvent,
@@ -277,20 +308,27 @@ internal fun ReaderModeScreen(
                 Modifier.fillMaxWidth().height(1.dp)
                     .background(JewelTheme.globalColors.borders.normal.copy(alpha = 0.35f)),
             )
-            DesktopReaderContent(
-                state = state,
-                loadingArticle = loadingArticle,
-                fontSize = fontSize,
-                lineHeight = lineHeight,
-                titleFontSize = fontSettings.titleFontSize,
-                imageLoader = imageLoader,
-                onOpenInBrowser = ::openExternalUrl,
-                onHoveredLinkChange = { hoveredLink = it },
-                modifier = Modifier.weight(1f).fillMaxSize().onPointerPress { focusRequester.requestFocus() },
-                bodyFontFamily = bodyFontFamily,
-                headlineFontFamily = headlineFontFamily,
-                scrollState = readerScrollState,
-            )
+            CompositionLocalProvider(LocalReaderTapClaims provides tapClaims) {
+                DesktopReaderContent(
+                    state = state,
+                    loadingArticle = loadingArticle,
+                    fontSize = fontSize,
+                    lineHeight = lineHeight,
+                    titleFontSize = fontSettings.titleFontSize,
+                    imageLoader = imageLoader,
+                    onOpenInBrowser = { url ->
+                        tapClaims.claim()
+                        openExternalUrl(url)
+                    },
+                    onHoveredLinkChange = { hoveredLink = it },
+                    modifier = Modifier.weight(1f).fillMaxSize().onPointerPress { focusRequester.requestFocus() }
+                        .readerTaps(tapClaims, readerControls::onTap),
+                    bodyFontFamily = bodyFontFamily,
+                    headlineFontFamily = headlineFontFamily,
+                    scrollState = readerScrollState,
+                    onSwipe = readerControls::onSwipe,
+                )
+            }
         }
 
         ArticleReportDisclosure(
@@ -340,6 +378,59 @@ internal fun ReaderModeScreen(
             )
         }
     }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun alternativeBrowserOpener(
+    scope: CoroutineScope,
+    feedback: DesktopFeedbackState,
+): (String) -> () -> Unit {
+    val strings = LocalFeedFlowStrings.current
+    val command = LocalControls.current.alternativeBrowser
+    return { url ->
+        {
+            scope.launch {
+                val opened = when {
+                    command.isNotEmpty() -> openWithCommand(url, command, Dispatchers.IO)
+                    getDesktopOS().isLinux() -> openWithAppChooser(url, Dispatchers.IO)
+                    else -> false
+                }
+                if (!opened) {
+                    feedback.showFeedback(
+                        message = with(strings) {
+                            if (command.isEmpty()) alternativeBrowserNotSet else browserLaunchError
+                        },
+                        duration = DesktopFeedbackDuration.Short,
+                        tone = DesktopFeedbackTone.Error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeleteArticleDialog(
+    articleId: String?,
+    closesReader: Boolean,
+    onDelete: () -> Unit,
+    navigateBack: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (articleId == null) return
+    val strings = LocalFeedFlowStrings.current
+    ConfirmationDialog(
+        title = strings.deleteArticleTitle,
+        message = strings.deleteArticleMessage,
+        onConfirm = {
+            onDelete()
+            if (closesReader) navigateBack()
+        },
+        onDismiss = onDismiss,
+        confirmLabel = strings.deleteFeed,
+        destructive = true,
+    )
 }
 
 @Composable
@@ -398,8 +489,16 @@ private fun handleEscapeKey(
     navigateBack: () -> Unit,
 ): Boolean {
     if (keyEvent.type != KeyEventType.KeyDown || keyEvent.key != Key.Escape) return false
-    if (onEscape != null) onEscape(articleId) else navigateBack()
+    leaveReader(articleId, onEscape, navigateBack)
     return true
+}
+
+private fun leaveReader(
+    articleId: String?,
+    onEscape: ((articleId: String?) -> Unit)?,
+    navigateBack: () -> Unit,
+) {
+    if (onEscape != null) onEscape(articleId) else navigateBack()
 }
 
 private fun handleKeyEvent(

@@ -50,6 +50,8 @@ import com.prof18.feedflow.desktop.Home
 import com.prof18.feedflow.desktop.ReaderMode
 import com.prof18.feedflow.desktop.Search
 import com.prof18.feedflow.desktop.addfeed.AddFeedScreen
+import com.prof18.feedflow.desktop.controls.ControlsRepository
+import com.prof18.feedflow.desktop.controls.LocalControls
 import com.prof18.feedflow.desktop.di.DI
 import com.prof18.feedflow.desktop.editfeed.EditFeedScreen
 import com.prof18.feedflow.desktop.feedsuggestions.FeedSuggestionsScreen
@@ -86,6 +88,8 @@ import com.prof18.feedflow.shared.presentation.HomeViewModel
 import com.prof18.feedflow.shared.presentation.ReaderModeViewModel
 import com.prof18.feedflow.shared.presentation.model.ArticleListSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.CircularProgressIndicator
@@ -180,10 +184,24 @@ private fun MainWindowEffects(
     val messageQueue = DI.koin.get<FeedSyncMessageQueue>()
     val latestOnOpenAccount by rememberUpdatedState(onOpenAccount)
 
+    val controlsRepository = DI.koin.get<ControlsRepository>()
+    LaunchedEffect(controlsRepository) {
+        controlsRepository.reload()
+        controlsRepository.controls.map { it.problems }.distinctUntilChanged().collect { problems ->
+            if (problems.isNotEmpty()) {
+                snackbarHostState.showFeedback(
+                    message = flowStrings.controlsFileProblem(problems.joinToString()),
+                    duration = DesktopFeedbackDuration.Long,
+                    tone = DesktopFeedbackTone.Error,
+                )
+            }
+        }
+    }
+
     val listener = remember(feedSyncRepo) {
         object : WindowFocusListener {
             override fun windowGainedFocus(e: WindowEvent) {
-                // Do nothing
+                scope.launch { controlsRepository.reload() }
             }
 
             override fun windowLostFocus(e: WindowEvent) {
@@ -285,7 +303,20 @@ private fun FrameWindowScope.MainWindowContent(
     }
 
     val menuCommands = remember { DesktopMenuCommands() }
+    SideEffect(menuCommands, homeViewModel) {
+        menuCommands.refreshAll = desktopWorkspaceAction(
+            DesktopWorkspaceCommand.Refresh,
+            homeViewModel::desktopWorkspaceCommandAvailability,
+        ) { homeViewModel.getNewFeeds(forceRefresh = true) }
+        menuCommands.refreshFeed = desktopWorkspaceAction(
+            DesktopWorkspaceCommand.Refresh,
+            homeViewModel::desktopWorkspaceCommandAvailability,
+            homeViewModel::refreshCurrentFilter,
+        )
+    }
+    val controls by remember { DI.koin.get<ControlsRepository>() }.controls.collectAsState()
     CompositionLocalProvider(
+        LocalControls provides controls,
         LocalDesktopMenuCommands provides menuCommands,
     ) {
         val reduceMotionEnabled = LocalReduceMotion.current

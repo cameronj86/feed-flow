@@ -24,6 +24,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.prof18.feedflow.core.utils.getDesktopOS
+import com.prof18.feedflow.desktop.controls.LocalControls
 import com.prof18.feedflow.desktop.reaadermode.rememberReaderScrollKeys
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.components.DesktopDesignTokens
@@ -43,7 +44,8 @@ internal fun KeyboardShortcutsWindow(onCloseRequest: () -> Unit, activationReque
         modalityType = java.awt.Dialog.ModalityType.MODELESS,
     ) {
         val os = remember { getDesktopOS() }
-        val sections = remember(strings) { keyboardShortcutSections(os, strings) }
+        val controls = LocalControls.current
+        val sections = remember(strings, controls) { keyboardShortcutSections(os, strings, controls) }
         KeyboardShortcutsContent(sections)
     }
 }

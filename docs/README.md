@@ -9,6 +9,7 @@ Architecture, implementation, and testing guides for FeedFlow:
 - [Testing guide](TESTING.md): test structure, dependency injection, fakes, generators, and Flow testing.
 - [Date formatting](DATE_FORMATTING.md): explicit article date formats, settings persistence, and display rules.
 - [Desktop UI contract](DESKTOP_UI.md): Jewel typography, density, interaction, windows and native validation requirements.
+- [Desktop controls](DESKTOP_CONTROLS.md): `controls.conf`, touchscreen scrolling, tap zones, swipes and letter keys.
 - [Timeline pagination](PAGINATION.md): keyset pagination and its interaction with changing read status.
 - [Podcast audio](PODCAST_AUDIO.md): enclosure detection, local storage, reader banners, platform handoff, and verification limits.
 - [Article notifications](NOTIFICATIONS.md): modes, per-article payloads, image limits, acknowledgement, and verification boundaries.

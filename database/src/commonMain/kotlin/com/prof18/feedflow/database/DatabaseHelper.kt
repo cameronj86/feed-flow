@@ -822,6 +822,17 @@ class DatabaseHelper(
             logger.d { "Error while deleting old feed items" }
         }
 
+    // The tombstone keeps the next refresh from adding the article again.
+    suspend fun deleteFeedItem(feedItemId: FeedItemId) =
+        dbRef.transactionWithContext(backgroundDispatcher, suspensionGuardReason = "Deleting an article") {
+            dbRef.deletedFeedItemsQueries.insertDeletedFeedItem(
+                url_hash = feedItemId.id,
+                deleted_at = Clock.System.now().toEpochMilliseconds(),
+            )
+            dbRef.readStatusPendingActionQueries.deleteReadStatusPendingActionsForFeedItems(listOf(feedItemId.id))
+            dbRef.feedItemQueries.deleteByUrlHashes(listOf(feedItemId.id))
+        }
+
     // No tombstones: unlike old items, removed Shorts must come back if the feed returns to the full channel
     suspend fun deleteYouTubeShorts(feedSourceId: String): List<FeedItemId> =
         dbRef.transactionWithContext(backgroundDispatcher, suspensionGuardReason = "Removing YouTube Shorts") {

@@ -419,6 +419,13 @@ internal class FeedStateRepository(
         }
     }
 
+    // Removed in place: reloading would drop the pages already loaded and move a scrolled list.
+    fun removeArticle(feedItemId: FeedItemId) {
+        updateFeedState { currentItems ->
+            currentItems.filterNot { it.id == feedItemId.id }.toImmutableList()
+        }
+    }
+
     fun updateReadStatus(feedItemId: FeedItemId, isRead: Boolean) {
         val hideReadItems = settingsRepository.getEffectiveHideReadItems()
         val currentFilter = currentFeedFilter.value

@@ -10,3 +10,5 @@ Swipe actions work in the list layout. When the feed list shows articles in a gr
 On mobile, swiping right from the edge opens the sidebar, unless you've set a swipe action for that direction.
 
 In the reader, use the previous and next buttons (or swipe) to move between articles without going back to the list.
+
+On desktop, clicking the left or right side of an open article scrolls it a page up or down, and **j**, **k**, **l** and **h** move through feeds and articles. On a Linux touchscreen, swipe right for the next article and left for the previous one. To change any of these, edit `~/.config/feedflow/controls.conf`, which lists every option. The Flatpak version keeps it in `~/.var/app/com.prof18.feedflow/config/feedflow` instead.

@@ -302,6 +302,14 @@ internal class FeedActionsRepository(
         feedStateRepository.getFeeds()
     }
 
+    suspend fun deleteArticle(feedItemId: FeedItemId) {
+        feedStateRepository.runUserWrite(onDatabaseFailure = Unit) {
+            databaseHelper.deleteFeedItem(feedItemId)
+            feedStateRepository.removeArticle(feedItemId)
+            feedSyncRepository.deleteFeedItems(listOf(feedItemId))
+        }
+    }
+
     suspend fun updateBookmarkStatus(feedItemId: FeedItemId, isBookmarked: Boolean) {
         feedStateRepository.runUserWrite(onDatabaseFailure = Unit) {
             feedStateRepository.updateBookmarkStatus(feedItemId, isBookmarked)
