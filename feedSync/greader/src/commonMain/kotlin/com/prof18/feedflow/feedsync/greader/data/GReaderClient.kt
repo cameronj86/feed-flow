@@ -21,6 +21,7 @@ import com.prof18.feedflow.feedsync.greader.data.dto.SubscriptionQuickAddResult
 import com.prof18.feedflow.feedsync.greader.domain.Stream
 import com.prof18.feedflow.feedsync.greader.domain.SubscriptionEditAction
 import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
+import com.prof18.feedflow.feedsync.networkcore.createServerHttpClient
 import com.prof18.feedflow.feedsync.networkcore.executeNetwork
 import com.prof18.feedflow.feedsync.networkcore.toNetworkFailure
 import io.ktor.client.HttpClient
@@ -339,7 +340,9 @@ internal class GReaderClient internal constructor(
                 }
             }
         }
-        return (httpClientEngine?.let { HttpClient(it, configure) } ?: HttpClient(configure)).rejectUnsafeHosts()
+        val client = httpClientEngine?.let { HttpClient(it, configure) }
+            ?: createServerHttpClient(networkSettings, configure)
+        return client.rejectUnsafeHosts()
     }
 
     private suspend fun executeLogin(

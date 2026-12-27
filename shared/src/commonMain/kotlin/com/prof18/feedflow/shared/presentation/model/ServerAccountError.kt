@@ -22,7 +22,7 @@ enum class ServerLoginField { ServerUrl, Credentials }
 
 internal fun Failure.loginField(account: SyncAccounts): ServerLoginField? = when (this) {
     NetworkFailure.Unauthorised -> ServerLoginField.Credentials
-    DataNotFound, NetworkFailure.NoConnection, NetworkFailure.UntrustedCertificate ->
+    DataNotFound, NetworkFailure.NoConnection, is NetworkFailure.UntrustedCertificate ->
         ServerLoginField.ServerUrl.takeIf { account.hasServerUrl() }
     else -> null
 }
@@ -30,9 +30,15 @@ internal fun Failure.loginField(account: SyncAccounts): ServerLoginField? = when
 fun FeedFlowStrings.serverAccountErrorMessage(
     error: ServerAccountError,
     account: SyncAccounts,
-): String = when (error.failure) {
+): String = when (val failure = error.failure) {
     NetworkFailure.Unauthorised -> wrongCredentialsErrorMessage
-    NetworkFailure.UntrustedCertificate -> serverCertificateErrorMessage
+    is NetworkFailure.UntrustedCertificate ->
+        // The forms with a server URL offer to trust the certificate
+        if (failure.certificate != null && account.hasServerUrl()) {
+            serverCertificateNotTrustedMessage
+        } else {
+            serverCertificateErrorMessage
+        }
     NetworkFailure.NoConnection ->
         // After the login there is no URL field left to check
         if (error is ServerAccountError.Login && account.hasServerUrl()) {

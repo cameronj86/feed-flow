@@ -14,8 +14,10 @@ import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.LocalReduceMotion
 import com.prof18.feedflow.desktop.ui.coilImageLoader
 import com.prof18.feedflow.desktop.ui.desktopExternalLinkAction
+import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
 import com.prof18.feedflow.i18n.DeFeedFlowStrings
 import com.prof18.feedflow.i18n.EnFeedFlowStrings
+import com.russhwolf.settings.MapSettings
 import org.junit.Rule
 import org.junit.Test
 import java.util.Base64
@@ -118,7 +120,7 @@ class DesktopPlatformAdaptersTest {
     @Test
     fun `environment recreation leaves the application image loader usable`() {
         val mounted = mutableStateOf(true)
-        val loader = coilImageLoader(PlatformContext.INSTANCE, debug = false)
+        val loader = coilImageLoader(PlatformContext.INSTANCE, debug = false, NetworkSettings(MapSettings()))
         var observed: Any? = null
         try {
             rule.setContent {

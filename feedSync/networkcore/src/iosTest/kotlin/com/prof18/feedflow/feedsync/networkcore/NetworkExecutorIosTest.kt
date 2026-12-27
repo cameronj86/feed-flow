@@ -24,7 +24,7 @@ class NetworkExecutorIosTest {
     fun `executeNetwork maps an untrusted server certificate to UntrustedCertificate`() = runTest {
         val result = executeNetwork<String> { throw requestException(NSURLErrorServerCertificateUntrusted) }
 
-        assertEquals(DataResult.Error(NetworkFailure.UntrustedCertificate), result)
+        assertEquals(DataResult.Error(NetworkFailure.UntrustedCertificate()), result)
     }
 
     private fun requestException(code: Long) = DarwinHttpRequestException(

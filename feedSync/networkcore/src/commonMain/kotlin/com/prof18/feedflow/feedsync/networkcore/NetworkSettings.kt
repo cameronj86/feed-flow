@@ -1,5 +1,6 @@
 package com.prof18.feedflow.feedsync.networkcore
 
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
@@ -43,6 +44,21 @@ class NetworkSettings(
     fun setSyncAccountType(value: SyncAccounts) =
         settings.set(SettingsField.SYNC_ACCOUNT_TYPE.name, value.name)
 
+    /** Trusts one certificate for one server, replacing the previous one. [deleteAll] forgets it. */
+    fun trustCertificate(certificate: ServerCertificate) {
+        settings[SettingsField.TRUSTED_CERTIFICATE_SERVER.name] = certificate.server
+        settings[SettingsField.TRUSTED_CERTIFICATE_SHA256.name] = certificate.sha256Fingerprint
+    }
+
+    fun isCertificateTrusted(certificate: ServerCertificate): Boolean =
+        certificate.server == getTrustedCertificateServer() &&
+            certificate.sha256Fingerprint ==
+            settings.getStringOrNull(SettingsField.TRUSTED_CERTIFICATE_SHA256.name)
+
+    /** The `host:port` whose certificate the user trusted. */
+    fun getTrustedCertificateServer(): String? =
+        settings.getStringOrNull(SettingsField.TRUSTED_CERTIFICATE_SERVER.name)
+
     fun deleteAll() {
         SettingsField.entries.forEach {
             settings.remove(it.name)
@@ -56,4 +72,6 @@ internal enum class SettingsField {
     SYNC_URL,
     LAST_SYNC_DATE,
     SYNC_ACCOUNT_TYPE,
+    TRUSTED_CERTIFICATE_SERVER,
+    TRUSTED_CERTIFICATE_SHA256,
 }

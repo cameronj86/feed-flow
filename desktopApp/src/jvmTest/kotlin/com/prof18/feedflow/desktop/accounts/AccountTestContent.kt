@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.input.TextFieldValue
 import com.prof18.feedflow.core.model.AccountConnectionUiState
 import com.prof18.feedflow.core.model.AccountSyncUIState
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SignedInAccount
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.desktop.accounts.bazqux.BazquxAccountContent
@@ -27,6 +28,7 @@ internal fun AccountTestContent(fake: FakeDesktopAccount) {
             isLoginLoading = fake.loginLoading.value,
             hasLocalSubscriptions = false,
             onLogin = fake::login,
+            onTrustCertificate = { fake.trustedCertificate = it },
             onDisconnect = fake::disconnect,
         )
         SyncAccounts.MINIFLUX -> MinifluxAccountContent(
@@ -35,6 +37,7 @@ internal fun AccountTestContent(fake: FakeDesktopAccount) {
             isLoginLoading = fake.loginLoading.value,
             hasLocalSubscriptions = false,
             onLogin = fake::login,
+            onTrustCertificate = { fake.trustedCertificate = it },
             onDisconnect = fake::disconnect,
         )
         SyncAccounts.FEEDBIN -> FeedbinAccountContent(
@@ -89,6 +92,7 @@ internal class FakeDesktopAccount(val account: SyncAccounts) {
     val backups = AtomicInteger()
     var submittedCredentials: List<String?>? = null
     var submittedCode: String? = null
+    var trustedCertificate: ServerCertificate? = null
 
     val isServer: Boolean
         get() = account in setOf(

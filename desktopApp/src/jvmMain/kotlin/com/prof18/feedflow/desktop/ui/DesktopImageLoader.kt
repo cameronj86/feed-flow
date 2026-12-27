@@ -11,6 +11,7 @@ import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import com.prof18.feedflow.core.utils.AppEnvironment
 import com.prof18.feedflow.core.utils.DesktopE2eProperties
+import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -48,11 +49,13 @@ internal fun imageCacheDirectory(
 fun coilImageLoader(
     context: PlatformContext,
     debug: Boolean,
+    networkSettings: NetworkSettings,
     diskCacheDirectory: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / IMAGE_CACHE_FOLDER,
 ): ImageLoader {
     return ImageLoader.Builder(context)
         .components {
             add(imageAcceptHeaderInterceptor)
+            add(TrustedServerImageFetcherFactory(networkSettings))
             add(SvgDecoder.Factory())
         }
         .memoryCache {

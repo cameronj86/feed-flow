@@ -314,6 +314,10 @@
     <string name="server_unreachable_error_message">Couldn’t reach the server. Check the URL and your connection.</string>
     <string name="server_unreachable_no_url_error_message">Couldn’t reach the server. Check your connection.</string>
     <string name="server_certificate_error_message">Couldn’t verify the server’s certificate. Self-signed certificates aren’t supported.</string>
+    <string name="server_certificate_not_trusted_message">Couldn’t verify the server’s certificate. Connect again to review it.</string>
+    <string name="server_certificate_trust_title">Trust this certificate?</string>
+    <string name="server_certificate_trust_message">Couldn’t verify the certificate of %1$s. Trust it only if this is your own server and the fingerprint matches.\n\nIssued to: %2$s\n\nSHA-256 fingerprint: %3$s</string>
+    <string name="server_certificate_trust_button">Trust and connect</string>
     <string name="link_with_error_report_title">These feeds couldn\'t be added</string>
     <string name="account_text_field_server_url">Server URL</string>
     <string name="account_text_field_username">Username</string>
