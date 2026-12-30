@@ -53,6 +53,7 @@ internal fun HomeScreen(
     homeViewModel: HomeViewModel,
     navigateToReaderMode: (FeedItemUrlInfo) -> Unit,
     onSettingsButtonClicked: () -> Unit,
+    onReadingStatsClick: () -> Unit,
     onAddFeedClick: () -> Unit,
     onSearchClick: () -> Unit,
     onAccountsClick: () -> Unit,
@@ -298,6 +299,7 @@ internal fun HomeScreen(
     AdaptiveHomeView(
         snackbarHostState = snackbarHostState,
         onSettingsButtonClicked = onSettingsButtonClicked,
+        onReadingStatsClick = onReadingStatsClick,
         onSearchClick = onSearchClick,
         displayState = homeDisplayState,
         expandedCategoryIds = remember(expandedCategoryIds) { expandedCategoryIds.toImmutableSet() },

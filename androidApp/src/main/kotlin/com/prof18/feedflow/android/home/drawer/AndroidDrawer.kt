@@ -75,6 +75,7 @@ fun AndroidDrawer(
     feedManagementActions: FeedManagementActions,
     onFeedFilterSelected: (FeedFilter) -> Unit,
     onSettingsClick: () -> Unit,
+    onReadingStatsClick: () -> Unit,
     onAddFeedClick: () -> Unit,
     onFeedSuggestionsClick: () -> Unit,
     onImportExportClick: () -> Unit,
@@ -168,6 +169,13 @@ fun AndroidDrawer(
                 DrawerBookmarksItem(
                     currentFeedFilter = displayState.currentFeedFilter,
                     onFeedFilterSelected = onFeedFilterSelected,
+                    drawerItemVisualStyle = DefaultDrawerItemVisualStyle,
+                )
+            }
+
+            item {
+                DrawerReadingStatsItem(
+                    onClick = onReadingStatsClick,
                     drawerItemVisualStyle = DefaultDrawerItemVisualStyle,
                 )
             }

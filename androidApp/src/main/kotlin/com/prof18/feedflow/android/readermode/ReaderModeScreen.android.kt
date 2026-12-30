@@ -110,6 +110,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import android.webkit.WebView as AndroidWebView
 
 @Composable
 internal fun ReaderModeScreen(
@@ -752,6 +753,13 @@ private fun ReaderMode(
         }
     }
 
+    var articleWebView by remember { mutableStateOf<AndroidWebView?>(null) }
+    TrackReadingEffect(
+        article = readerModeData,
+        isLoaded = state.loadingState is LoadingState.Finished,
+        viewport = { articleWebView?.readingViewport() },
+    )
+
     val density = LocalDensity.current
     val bottomSafeArea = contentPadding.calculateBottomPadding()
     LaunchedEffect(toolbarHeightPx, density, bottomSafeArea, state.loadingState) {
@@ -788,6 +796,7 @@ private fun ReaderMode(
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
                 webView.isVerticalScrollBarEnabled = false
+                articleWebView = webView
                 webView.setOnScrollChangeListener { _, _, newScrollY, _, oldScrollY ->
                     val delta = newScrollY - oldScrollY
                     when {

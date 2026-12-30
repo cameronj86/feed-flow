@@ -10,6 +10,7 @@ import com.prof18.feedflow.core.utils.FEEDFLOW_BROWSER_FALLBACK_HEADERS
 import com.prof18.feedflow.core.utils.FEEDFLOW_FALLBACK_USER_AGENT
 import com.prof18.feedflow.core.utils.FEEDFLOW_USER_AGENT
 import com.prof18.feedflow.database.createDatabaseDriver
+import com.prof18.feedflow.database.createReadingLogDriver
 import com.prof18.feedflow.shared.data.WidgetSettingsRepository
 import com.prof18.feedflow.shared.domain.AppForegroundState
 import com.prof18.feedflow.shared.domain.BackgroundSyncScheduler
@@ -37,15 +38,18 @@ import com.prof18.feedflow.shared.domain.network.NetworkConnectivity
 import com.prof18.feedflow.shared.domain.opml.OpmlFeedHandler
 import com.prof18.feedflow.shared.domain.opml.OpmlFeedHandlerAndroid
 import com.prof18.feedflow.shared.domain.parser.JvmFeedItemContentFileHandler
+import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.domain.recovery.CapturedFeedParser
 import com.prof18.feedflow.shared.domain.recovery.WebsiteIdentityProvider
 import com.prof18.feedflow.shared.domain.recovery.WebsiteSessionHttp
 import com.prof18.feedflow.shared.presentation.DropboxSyncViewModel
 import com.prof18.feedflow.shared.presentation.GoogleDriveSyncViewModel
+import com.prof18.feedflow.shared.presentation.ReadingStatsViewModel
 import com.prof18.feedflow.shared.presentation.ThemeViewModel
 import com.prof18.feedflow.shared.presentation.WidgetRefreshState
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
+import kotlinx.coroutines.Dispatchers
 import org.koin.androidx.workmanager.dsl.worker
 import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.core.module.Module
@@ -54,6 +58,8 @@ import org.koin.core.scope.Scope
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
+import java.time.temporal.WeekFields
+import java.util.Locale
 
 internal actual fun getPlatformModule(appEnvironment: AppEnvironment): Module = module {
     single<NetworkConnectivity> { AndroidNetworkConnectivity(context = get<Context>()) }
@@ -227,6 +233,23 @@ internal actual fun getPlatformModule(appEnvironment: AppEnvironment): Module = 
     viewModel {
         ThemeViewModel(
             settingsRepository = get(),
+        )
+    }
+
+    single {
+        ReadingLog(
+            driver = createReadingLogDriver(context = get()),
+            dispatcher = Dispatchers.IO.limitedParallelism(1),
+            databaseHelper = get(),
+            clock = get(),
+            logger = getWith("ReadingLog"),
+        )
+    }
+
+    viewModel {
+        ReadingStatsViewModel(
+            readingLog = get(),
+            firstDayOfWeek = { WeekFields.of(Locale.getDefault()).firstDayOfWeek.value },
         )
     }
 }
