@@ -9,4 +9,13 @@ Swipe actions work in the list layout. When the feed list shows articles in a gr
 
 On mobile, swiping right from the edge opens the sidebar, unless you've set a swipe action for that direction.
 
-In the reader, use the previous and next buttons (or swipe) to move between articles without going back to the list.
+In the reader, use the previous and next buttons to move between articles without going back to the list.
+
+On Android, reader mode also has gestures of its own:
+
+- **Swipe** left for the next article, right for the previous one.
+- **Tap** the middle of the article on the right to turn the page, on the left to go back a page.
+- **Tap** near the top to show or hide the buttons, and near the bottom for the text settings.
+- **Tap** the very bottom to change the footer: articles finished today, this year, or no footer. It also shows how much of the article is left.
+
+Links and images still open when you tap them. Turn these gestures off, or change how far they go, in **Settings → Reading behavior → Reader gestures**. With **Tap zones** off, the buttons stay on screen.

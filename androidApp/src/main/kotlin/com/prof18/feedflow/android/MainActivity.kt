@@ -539,7 +539,13 @@ class MainActivity : BaseThemeActivity() {
                     val themeViewModel = koinViewModel<ThemeViewModel>()
                     val themeState by themeViewModel.themeState.collectAsStateWithLifecycle()
 
+                    val gestureSettings by readerModeViewModel.readerGestureSettingsState
+                        .collectAsStateWithLifecycle()
+
                     ReaderModeScreen(
+                        gestureSettings = gestureSettings,
+                        onShowNextFooter = readerModeViewModel::showNextFooter,
+                        peekAdjacentArticle = readerModeViewModel::peekAdjacentArticle,
                         onOpenAudioEpisode = onOpenAudioEpisode,
                         verificationState = verificationState,
                         verificationAvailable = readerModeViewModel.verificationAvailable,

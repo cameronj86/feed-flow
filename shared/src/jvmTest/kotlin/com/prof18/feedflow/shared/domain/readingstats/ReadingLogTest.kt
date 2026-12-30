@@ -44,6 +44,7 @@ class ReadingLogTest : KoinTestBase() {
             },
             logger = testLogger,
             timeSource = timeSource,
+            timeZone = { TimeZone.of(ZONE) },
         )
     }
 
@@ -143,6 +144,17 @@ class ReadingLogTest : KoinTestBase() {
     }
 
     @Test
+    fun `the footer counts articles finished today and this year`() = runTest(testDispatcher) {
+        listOf("2025-12-31T23:30", "2026-01-01T00:30", "2026-12-29T23:30", "2026-12-30T00:30").forEach { time ->
+            now = at(time)
+            read(article(time, words = 100), minutes = 1)
+        }
+
+        assertEquals(1, readingLog.countArticlesToday())
+        assertEquals(3, readingLog.countArticlesThisYear())
+    }
+
+    @Test
     fun `the view model moves between periods but never into the future`() = runTest(testDispatcher) {
         now = at("2026-12-30T10:00")
         read(article("a", words = 100), minutes = 1)
@@ -171,7 +183,7 @@ class ReadingLogTest : KoinTestBase() {
         ReadingLogDB(driver).readingLogQueries.selectAllSessions().executeAsList()
 
     private suspend fun report(period: StatsPeriod, offset: Int = 0, firstDayOfWeek: Int = 1) =
-        readingLog.getReport(period, offset, firstDayOfWeek, TimeZone.of(ZONE))
+        readingLog.getReport(period, offset, firstDayOfWeek)
 
     private fun article(id: String, words: Int) = ReaderModeData(
         id = FeedItemId(id),

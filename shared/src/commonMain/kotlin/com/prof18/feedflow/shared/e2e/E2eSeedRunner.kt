@@ -17,6 +17,7 @@ import com.prof18.feedflow.core.model.FeedSourceCategory
 import com.prof18.feedflow.core.model.FinishedFeedUpdateStatus
 import com.prof18.feedflow.core.model.NotificationMode
 import com.prof18.feedflow.core.model.ParsedFeedSource
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.SwipeActionType
 import com.prof18.feedflow.core.model.SwipeDirection
@@ -160,6 +161,8 @@ class E2eSeedRunner internal constructor(
         settingsRepository.setReaderModeTitleFontSize(ReaderModeDefaults.TITLE_FONT_SIZE)
         settingsRepository.setReaderModeBodyFont(ReaderModeDefaults.BODY_FONT)
         settingsRepository.setReaderModeHeadlineFont(ReaderModeDefaults.HEADLINE_FONT)
+        // Tap zones hide the reader's buttons, which most flows press. The flow for the zones turns them on.
+        settingsRepository.setReaderGestureSettings(ReaderGestureSettings(isTapZonesEnabled = false))
         settingsRepository.setAutoDeletePeriod(AutoDeletePeriod.DISABLED)
         settingsRepository.setCrashReportingEnabled(false)
         settingsRepository.setSyncPeriod(SyncPeriod.NEVER)

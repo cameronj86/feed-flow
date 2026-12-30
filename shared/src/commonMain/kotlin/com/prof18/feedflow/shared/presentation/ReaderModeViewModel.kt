@@ -78,6 +78,7 @@ class ReaderModeViewModel internal constructor(
     val readerModeState = readerModeMutableState.asStateFlow()
 
     val readerFontSettingsState = settingsRepository.readerFontSettingsState
+    val readerGestureSettingsState = settingsRepository.readerGestureSettingsState
 
     private val canNavigateToPreviousMutableState = MutableStateFlow(false)
     val canNavigateToPreviousState = canNavigateToPreviousMutableState.asStateFlow()
@@ -470,6 +471,11 @@ class ReaderModeViewModel internal constructor(
         settingsRepository.setReaderModeTitleFontSize(newTitleFontSize)
     }
 
+    fun showNextFooter() {
+        val settings = readerGestureSettingsState.value
+        settingsRepository.setReaderGestureSettings(settings.copy(footer = settings.footer.next()))
+    }
+
     fun updateBookmarkStatus(feedItemId: FeedItemId, bookmarked: Boolean) {
         viewModelScope.launch {
             feedActionsRepository.updateBookmarkStatus(feedItemId, bookmarked)
@@ -559,6 +565,16 @@ class ReaderModeViewModel internal constructor(
             requestReveal(prevArticle.id, source)
         } else {
             canNavigateToPreviousMutableState.value = false
+        }
+    }
+
+    /** The article that paging would open, without opening it. */
+    fun peekAdjacentArticle(next: Boolean): FeedItem? {
+        val articleId = currentArticleId ?: return null
+        return if (next) {
+            articleNavigationRepository.peekNextArticle(articleId)
+        } else {
+            articleNavigationRepository.getPreviousArticle(articleId)
         }
     }
 

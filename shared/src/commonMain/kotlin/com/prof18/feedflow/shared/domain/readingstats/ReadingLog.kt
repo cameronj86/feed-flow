@@ -13,7 +13,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -29,6 +32,7 @@ class ReadingLog internal constructor(
     private val clock: Clock,
     private val logger: Logger,
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val timeZone: () -> TimeZone = TimeZone::currentSystemDefault,
 ) {
     private val queries = ReadingLogDB(driver).readingLogQueries
 
@@ -50,7 +54,7 @@ class ReadingLog internal constructor(
         period: StatsPeriod,
         offset: Int,
         firstDayOfWeek: Int,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        timeZone: TimeZone = timeZone(),
     ): ReadingStatsReport = withContext(dispatcher) {
         val (sessions, finished) = mutex.withLock {
             queries.selectSessions().executeAsList() to queries.selectEvents(EVENT_READ).executeAsList()
@@ -64,6 +68,20 @@ class ReadingLog internal constructor(
             now = clock.now(),
             timeZone = timeZone,
         )
+    }
+
+    suspend fun countArticlesToday(): Int = countArticlesSince { today -> today }
+
+    suspend fun countArticlesThisYear(): Int = countArticlesSince { today -> LocalDate(today.year, 1, 1) }
+
+    suspend fun countArticleWords(article: ReaderModeData): Int =
+        withContext(dispatcher) { countWords(article.content) }
+
+    private suspend fun countArticlesSince(firstDay: (today: LocalDate) -> LocalDate): Int = withContext(dispatcher) {
+        val since = firstDay(clock.now().toLocalDateTime(timeZone()).date).atStartOfDayIn(timeZone())
+        mutex.withLock {
+            queries.countEventsSince(EVENT_READ, since.toEpochMilliseconds()).executeAsOne().toInt()
+        }
     }
 
     private fun save(session: FinishedReadingSession) {

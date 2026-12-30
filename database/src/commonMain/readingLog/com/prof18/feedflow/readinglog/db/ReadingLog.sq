@@ -49,6 +49,9 @@ SELECT COALESCE(SUM(words_read), 0) FROM reading_session WHERE article_id = :art
 hasEvent:
 SELECT EXISTS(SELECT 1 FROM article_event WHERE article_id = :articleId AND type = :type);
 
+countEventsSince:
+SELECT COUNT(*) FROM article_event WHERE type = :type AND happened_at >= :since;
+
 selectAllSessions:
 SELECT * FROM reading_session ORDER BY _id;
 

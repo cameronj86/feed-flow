@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReadingBehaviorState
 import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.domain.feed.FeedStateRepository
@@ -21,6 +22,8 @@ class ReadingBehaviorSettingsViewModel internal constructor(
 
     private val stateMutableFlow = MutableStateFlow(ReadingBehaviorState())
     val state: StateFlow<ReadingBehaviorState> = stateMutableFlow.asStateFlow()
+
+    val readerGestureSettingsState = settingsRepository.readerGestureSettingsState
 
     init {
         loadSettings()
@@ -75,6 +78,8 @@ class ReadingBehaviorSettingsViewModel internal constructor(
             it.copy(articleOpenMode = articleOpenMode, articleBrowserId = articleBrowserId)
         }
     }
+
+    fun updateReaderGestureSettings(value: ReaderGestureSettings) = settingsRepository.setReaderGestureSettings(value)
 
     fun updateSaveReaderModeContent(value: Boolean) {
         settingsRepository.setSaveItemContentOnOpen(value)
