@@ -525,6 +525,13 @@ internal class FeedStateRepository(
         return null
     }
 
+    /** Like [getNextArticle], but never loads more of the list. */
+    fun peekNextArticle(currentArticleId: String): FeedItem? {
+        val currentList = feedState.value
+        val currentIndex = currentList.indexOfFirst { it.id == currentArticleId }
+        return if (currentIndex == -1) null else currentList.getOrNull(currentIndex + 1)
+    }
+
     fun getPreviousArticle(currentArticleId: String): FeedItem? {
         val currentList = feedState.value
         val currentIndex = currentList.indexOfFirst { it.id == currentArticleId }

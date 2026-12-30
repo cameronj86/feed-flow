@@ -1,0 +1,67 @@
+appId: com.prof18.feedflow.debug
+---
+- launchApp
+- openLink: feedflow://e2e/reset-and-seed?profile=large-content
+- extendedWaitUntil:
+    visible:
+      id: e2e_seed_complete
+    timeout: 15000
+- tapOn:
+    id: e2e_open_app
+
+# Seeds turn the tap zones off
+- tapOn:
+    id: drawer_menu_button
+- tapOn:
+    id: drawer_settings_button
+- tapOn:
+    id: settings_reading_behavior
+- scrollUntilVisible:
+    element:
+      id: reading_behavior_tap_zones
+- tapOn:
+    id: reading_behavior_tap_zones
+- back
+- back
+
+- tapOn:
+    id: article_row_e2e_large_article_001
+- extendedWaitUntil:
+    visible:
+      id: reader_article_e2e_large_article_001
+    timeout: 15000
+- assertNotVisible:
+    id: reader_next_button
+
+# Top: the buttons. The next tap puts them away.
+- tapOn:
+    point: 50%,22%
+- assertVisible:
+    id: reader_next_button
+- tapOn:
+    point: 80%,50%
+- assertNotVisible:
+    id: reader_next_button
+
+# Bottom: the text settings
+- tapOn:
+    point: 50%,85%
+- assertVisible:
+    id: reader_text_settings_sheet
+- back
+
+# Left for the next article, right for the previous one
+- swipe:
+    start: 85%,50%
+    end: 10%,50%
+- extendedWaitUntil:
+    visible:
+      id: reader_article_e2e_large_article_002
+    timeout: 15000
+- swipe:
+    start: 15%,50%
+    end: 90%,50%
+- extendedWaitUntil:
+    visible:
+      id: reader_article_e2e_large_article_001
+    timeout: 15000

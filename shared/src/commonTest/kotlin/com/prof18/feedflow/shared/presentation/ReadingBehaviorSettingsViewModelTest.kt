@@ -5,12 +5,14 @@ import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ParsedFeedSource
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.utils.BrowserIds
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.domain.feed.FeedStateRepository
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.generators.FeedItemGenerator
+import com.russhwolf.settings.Settings
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.koin.test.inject
@@ -25,6 +27,7 @@ class ReadingBehaviorSettingsViewModelTest : KoinTestBase() {
     private val feedStateRepository: FeedStateRepository by inject()
     private val settingsRepository: SettingsRepository by inject()
     private val databaseHelper: DatabaseHelper by inject()
+    private val settings: Settings by inject()
 
     @Test
     fun `state is loaded from settings repository on init`() = runTest {
@@ -37,6 +40,22 @@ class ReadingBehaviorSettingsViewModelTest : KoinTestBase() {
             assertTrue(initialState.isMarkReadWhenScrollingEnabled)
             assertEquals(ReadArticlesVisibility.HIDE_ON_REFRESH, initialState.readArticlesVisibility)
         }
+    }
+
+    @Test
+    fun `reader gestures are on by default and survive a restart`() = runTest {
+        assertEquals(ReaderGestureSettings(), viewModel.readerGestureSettingsState.value)
+
+        val changed = ReaderGestureSettings(
+            isTapZonesEnabled = false,
+            isSwipeBetweenArticlesEnabled = false,
+            swipeDistancePercent = 33,
+            pageTurnPercent = 100,
+        )
+        viewModel.updateReaderGestureSettings(changed)
+
+        assertEquals(changed, viewModel.readerGestureSettingsState.value)
+        assertEquals(changed, SettingsRepository(settings).readerGestureSettingsState.value)
     }
 
     @Test

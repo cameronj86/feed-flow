@@ -498,6 +498,21 @@ class ReaderModeViewModelTest : KoinTestBase() {
     }
 
     @Test
+    fun `peeking at adjacent articles leaves the open one alone`() = runTest {
+        val feedItems = seedFeedItems()
+        assertNull(viewModel.peekAdjacentArticle(next = true))
+
+        viewModel.loadReaderContent(feedItems[1].toUrlInfo())
+
+        assertEquals(feedItems[2].id, viewModel.peekAdjacentArticle(next = true)?.id)
+        assertEquals(feedItems[0].id, viewModel.peekAdjacentArticle(next = false)?.id)
+        assertEquals(feedItems[1].id, viewModel.currentArticleState.value?.id)
+
+        viewModel.navigateToNextArticle()
+        assertNull(viewModel.peekAdjacentArticle(next = true))
+    }
+
+    @Test
     fun `reader navigation asks the timeline to reveal the new article`() = runTest {
         val feedItems = seedFeedItems()
 
