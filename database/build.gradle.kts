@@ -59,5 +59,11 @@ sqldelight {
             schemaOutputDirectory.set(file("src/commonMain/sqldelight/com/prof18/feedflow/schema"))
             verifyMigrations.set(true)
         }
+
+        // Reading history gets its own file: nothing can refill it, so it must not depend on the main schema.
+        create("ReadingLogDB") {
+            packageName.set("com.prof18.feedflow.readinglog.db")
+            srcDirs("src/commonMain/readingLog")
+        }
     }
 }

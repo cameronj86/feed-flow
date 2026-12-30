@@ -1569,6 +1569,10 @@ class DatabaseHelper(
             }
     }
 
+    suspend fun getFeedItemCategory(feedItemId: String): String? = withContext(backgroundDispatcher) {
+        dbRef.feedItemQueries.selectFeedItemCategory(feedItemId).executeAsOneOrNull()
+    }
+
     suspend fun updateNotificationEnabledStatus(feedSourceId: String, enabled: Boolean) =
         dbRef.transactionWithContext(backgroundDispatcher) {
             setNotificationEnabled(feedSourceId, enabled)
