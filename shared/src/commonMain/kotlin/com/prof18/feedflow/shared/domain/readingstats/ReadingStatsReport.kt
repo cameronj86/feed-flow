@@ -100,8 +100,8 @@ internal fun createReadingStatsReport(
         bestDay = articlesByDay.entries
             .maxWithOrNull(compareBy({ it.value }, { it.key }))
             ?.let { it.key - firstDay },
-        sites = articles.mapNotNull { it.domain?.removePrefix("www.") }.filter { it.isNotEmpty() }.countByName().take(MAX_SITES).toImmutableList(),
-        categories = articles.flatMap { it.tags.orEmpty().split('\n') }.filter { it.isNotEmpty() }.countByName().take(MAX_CATEGORIES).toImmutableList(),
+        sites = articles.map { it.domain.orEmpty().removePrefix("www.") }.countByName(limit = MAX_SITES),
+        categories = articles.flatMap { it.tags.orEmpty().lines() }.countByName(limit = MAX_CATEGORIES),
     )
 }
 
@@ -124,9 +124,13 @@ private fun List<Int>.runs(): List<List<Int>> = fold(mutableListOf<MutableList<I
     runs
 }
 
-private fun List<String>.countByName(): List<ReadingCount> = groupingBy { it }.eachCount()
+private fun List<String>.countByName(limit: Int): ImmutableList<ReadingCount> = filter { it.isNotEmpty() }
+    .groupingBy { it }
+    .eachCount()
     .map { (name, count) -> ReadingCount(name, count) }
     .sortedWith(compareByDescending<ReadingCount> { it.count }.thenBy { it.name.lowercase() })
+    .take(limit)
+    .toImmutableList()
 
 private const val DAYS_IN_WEEK = 7
 private const val MONTHS = 12

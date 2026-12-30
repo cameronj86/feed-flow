@@ -25,7 +25,12 @@ internal class FakeSharedReadingFolder : SharedReadingFolder {
     override suspend fun list(): List<SharedReadingFile> {
         failIfBroken()
         return files.map { (name, text) ->
-            SharedReadingFile(id = name, name = name, size = text.length.toLong(), modifiedAt = text.hashCode().toLong())
+            SharedReadingFile(
+                id = name,
+                name = name,
+                size = text.length.toLong(),
+                modifiedAt = text.hashCode().toLong(),
+            )
         }
     }
 

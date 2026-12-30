@@ -12,7 +12,7 @@ Architecture, implementation, and testing guides for FeedFlow:
 - [Timeline pagination](PAGINATION.md): keyset pagination and its interaction with changing read status.
 - [Podcast audio](PODCAST_AUDIO.md): enclosure detection, local storage, reader banners, platform handoff, and verification limits.
 - [Article notifications](NOTIFICATIONS.md): modes, per-article payloads, image limits, acknowledgement, and verification boundaries.
-- [Reading stats](READING_STATS.md): what counts as reading, where the history is stored, and its link to Joey.
+- [Reading stats](READING_STATS.md): what counts as reading, where the history is stored, and how it combines with Joey.
 - [Reader gestures](READER_GESTURES.md): tap zones, page turns and swiping between articles in the Android reader.
 - [Reader text to speech](READER_TTS.md): extraction, playback ownership, lifecycle limits, and validation.
 - [Adaptive iOS layout](IOS_ADAPTIVE_LAYOUT.md): Duo folding, window navigation, native toolbars, and validation limits.

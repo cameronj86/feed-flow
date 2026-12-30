@@ -49,5 +49,5 @@ class SharedReadingLogsTest {
     }
 
     private fun history(version: Int = 1, exportedAt: Long = 1) =
-        ReadingHistory(version = version, exportedAt = exportedAt, sessions = emptyList(), events = emptyList()).toJson()
+        ReadingHistory(version, exportedAt, sessions = emptyList(), events = emptyList()).toJson()
 }

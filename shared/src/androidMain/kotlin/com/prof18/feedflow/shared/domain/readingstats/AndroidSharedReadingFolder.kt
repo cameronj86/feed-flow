@@ -118,7 +118,9 @@ internal class AndroidSharedReadingFolder(
 
     private fun release(uri: Uri) {
         // It's already gone after the app was restored from a backup, or if the user took it away
-        if (resolver.persistedUriPermissions.any { it.uri == uri }) resolver.releasePersistableUriPermission(uri, ACCESS)
+        if (resolver.persistedUriPermissions.any { it.uri == uri }) {
+            resolver.releasePersistableUriPermission(uri, ACCESS)
+        }
     }
 
     @OptIn(ExperimentalUuidApi::class)

@@ -17,6 +17,11 @@ appId: com.prof18.feedflow.debug
 - assertVisible: "Your .* in reading"
 - tapOn: "Week"
 - assertVisible: "This week in reading"
+- scrollUntilVisible:
+    element:
+      id: reading_stats_choose_folder
+- assertNotVisible:
+    id: reading_stats_source
 - back
 - assertVisible:
     id: drawer_reading_stats
