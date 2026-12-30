@@ -471,6 +471,11 @@ class ReaderModeViewModel internal constructor(
         settingsRepository.setReaderModeTitleFontSize(newTitleFontSize)
     }
 
+    fun showNextFooter() {
+        val settings = readerGestureSettingsState.value
+        settingsRepository.setReaderGestureSettings(settings.copy(footer = settings.footer.next()))
+    }
+
     fun updateBookmarkStatus(feedItemId: FeedItemId, bookmarked: Boolean) {
         viewModelScope.launch {
             feedActionsRepository.updateBookmarkStatus(feedItemId, bookmarked)

@@ -75,6 +75,7 @@ class ReaderGestureLayoutTest {
         tap(x = 0.8f, y = 0.5f)
         tap(x = 0.5f, y = 0.1f)
         tap(x = 0.5f, y = 0.9f)
+        tap(x = 0.5f, y = 0.98f)
 
         assertEquals(
             listOf(
@@ -82,6 +83,7 @@ class ReaderGestureLayoutTest {
                 ReaderTapZone.PAGE_DOWN,
                 ReaderTapZone.BUTTONS,
                 ReaderTapZone.TEXT_SETTINGS,
+                ReaderTapZone.FOOTER,
             ),
             taps,
         )

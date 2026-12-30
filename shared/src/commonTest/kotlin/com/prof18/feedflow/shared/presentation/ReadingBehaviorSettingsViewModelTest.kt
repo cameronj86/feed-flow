@@ -5,6 +5,7 @@ import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ParsedFeedSource
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
+import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.utils.BrowserIds
 import com.prof18.feedflow.database.DatabaseHelper
@@ -51,6 +52,7 @@ class ReadingBehaviorSettingsViewModelTest : KoinTestBase() {
             isSwipeBetweenArticlesEnabled = false,
             swipeDistancePercent = 33,
             pageTurnPercent = 100,
+            footer = ReaderFooter.HIDDEN,
         )
         viewModel.updateReaderGestureSettings(changed)
 

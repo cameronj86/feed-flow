@@ -544,6 +544,7 @@ class MainActivity : BaseThemeActivity() {
 
                     ReaderModeScreen(
                         gestureSettings = gestureSettings,
+                        onShowNextFooter = readerModeViewModel::showNextFooter,
                         peekAdjacentArticle = readerModeViewModel::peekAdjacentArticle,
                         onOpenAudioEpisode = onOpenAudioEpisode,
                         verificationState = verificationState,

@@ -758,7 +758,7 @@
     <string name="reading_stats_since">Counting since %s. Only reading in reader mode is counted.</string>
     <string name="reader_gestures_title">Reader gestures</string>
     <string name="reader_gestures_tap_zones">Tap zones</string>
-    <string name="reader_gestures_tap_zones_description">Tap the middle of an article on the left or right to turn the page, above that for the buttons, or below it for the text settings</string>
+    <string name="reader_gestures_tap_zones_description">Tap the middle of an article on the left or right to turn the page, above that for the buttons, below it for the text settings, or at the very bottom for the footer</string>
     <string name="reader_gestures_swipe">Swipe between articles</string>
     <string name="reader_gestures_swipe_description">Swipe left for the next article, right for the previous one</string>
     <string name="reader_gestures_swipe_distance">How far to swipe</string>
@@ -769,4 +769,8 @@
     <string name="reader_gestures_page_turn_description">How much of the visible page to scroll. A little less than all of it keeps the last lines in view.</string>
     <string name="reader_gestures_keep_swiping">Keep swiping to open</string>
     <string name="reader_gestures_release">Release to open</string>
+    <string name="reader_footer_left">%s left</string>
+    <string name="reader_footer_time_left">%1$s · %2$s min left</string>
+    <string name="reader_footer_today">%s today</string>
+    <string name="reader_footer_this_year">%s this year</string>
 </resources>

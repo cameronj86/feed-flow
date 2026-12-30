@@ -8,6 +8,9 @@ import android.os.SystemClock
 import android.view.animation.DecelerateInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withTimeoutOrNull
@@ -22,6 +25,10 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
 
     /** Called when the text of an article is there, which can be long before its images are. */
     var onReady: () -> Unit = {}
+
+    /** 0 at the top and 1 at the end, null while there is no article. */
+    var progress by mutableStateOf<Float?>(null)
+        private set
 
     private val mainThread = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
@@ -38,6 +45,7 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
     @SuppressLint("AddJavascriptInterface")
     fun attach(webView: WebView) {
         this.webView = webView
+        progress = null
         lastScrollAt = 0
         pageTurnedAt = 0
         webView.addJavascriptInterface(Reporter(webView), JS_NAME)
@@ -51,6 +59,17 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
 
     fun onScrolled() {
         lastScrollAt = now()
+        updateProgress()
+    }
+
+    fun updateProgress() {
+        val webView = webView ?: return
+        val contentHeight = webView.contentHeightPx()
+        progress = when {
+            contentHeight <= 0 || webView.height <= 0 -> null
+            contentHeight <= webView.height -> 1f
+            else -> (webView.scrollY / (contentHeight - webView.height).toFloat()).coerceIn(0f, 1f)
+        }
     }
 
     fun onTouchDown() {
@@ -84,16 +103,13 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
      */
     fun turnPage(up: Boolean, percent: Int, topInset: Int, bottomInset: Int, animate: Boolean) {
         val webView = webView ?: return
-
-        @Suppress("DEPRECATION")
-        val contentHeight = (webView.contentHeight * webView.scale).toInt()
         val from = if (isTurning) pageTarget else webView.scrollY
         pageTarget = pageTurnTarget(
             from = from,
             up = up,
             visibleHeight = webView.height - topInset - bottomInset,
             percent = percent,
-            maxScroll = contentHeight - webView.height,
+            maxScroll = webView.contentHeightPx() - webView.height,
         )
         pageTurnedAt = now()
 
@@ -156,6 +172,9 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
         """.trimIndent()
     }
 }
+
+@Suppress("DEPRECATION")
+private fun WebView.contentHeightPx(): Int = (contentHeight * scale).toInt()
 
 internal fun pageTurnTarget(from: Int, up: Boolean, visibleHeight: Int, percent: Int, maxScroll: Int): Int {
     val step = (visibleHeight.coerceAtLeast(0) * percent / 100f).roundToInt()

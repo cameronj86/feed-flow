@@ -29,11 +29,17 @@ internal class ReaderButtonsState(
 
     val isVisible: Boolean get() = isExpanded || !canHide
 
-    fun onTap(zone: ReaderTapZone, turnPage: (up: Boolean) -> Unit, showTextSettings: () -> Unit) {
+    fun onTap(
+        zone: ReaderTapZone,
+        turnPage: (up: Boolean) -> Unit,
+        showTextSettings: () -> Unit,
+        showNextFooter: () -> Unit,
+    ) {
         when {
             isExpanded -> isExpanded = false
             zone == ReaderTapZone.BUTTONS -> isExpanded = true
             zone == ReaderTapZone.TEXT_SETTINGS -> showTextSettings()
+            zone == ReaderTapZone.FOOTER -> showNextFooter()
             else -> turnPage(zone == ReaderTapZone.PAGE_UP)
         }
     }

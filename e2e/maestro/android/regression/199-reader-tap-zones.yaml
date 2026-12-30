@@ -50,6 +50,16 @@ appId: com.prof18.feedflow.debug
     id: reader_text_settings_sheet
 - back
 
+# Very bottom: the footer goes from today to this year to hidden
+- assertVisible: ".* today"
+- tapOn:
+    id: reader_footer
+- assertVisible: ".* this year"
+- tapOn:
+    id: reader_footer
+- assertNotVisible:
+    id: reader_footer
+
 # Left for the next article, right for the previous one
 - swipe:
     start: 85%,50%

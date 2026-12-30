@@ -16,5 +16,6 @@ On Android, reader mode also has gestures of its own:
 - **Swipe** left for the next article, right for the previous one.
 - **Tap** the middle of the article on the right to turn the page, on the left to go back a page.
 - **Tap** near the top to show or hide the buttons, and near the bottom for the text settings.
+- **Tap** the very bottom to change the footer: articles finished today, this year, or no footer. It also shows how much of the article is left.
 
 Links and images still open when you tap them. Turn these gestures off, or change how far they go, in **Settings → Reading behavior → Reader gestures**. With **Tap zones** off, the buttons stay on screen.

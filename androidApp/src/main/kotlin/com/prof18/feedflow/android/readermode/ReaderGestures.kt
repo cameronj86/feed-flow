@@ -11,14 +11,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 
-internal enum class ReaderTapZone { BUTTONS, PAGE_UP, PAGE_DOWN, TEXT_SETTINGS }
+internal enum class ReaderTapZone { BUTTONS, PAGE_UP, PAGE_DOWN, TEXT_SETTINGS, FOOTER }
 
 private const val TOP_ZONE_END = 0.3f
 private const val BOTTOM_ZONE_START = 0.7f
+private const val FOOTER_ZONE_START = 0.95f
 
-/** The same zones as in Joey: top, left and right in the middle, bottom. */
+/** The same zones as in Joey: top, left and right in the middle, bottom, and the strip of the footer. */
 internal fun readerTapZone(position: Offset, size: IntSize): ReaderTapZone = when {
     position.y < size.height * TOP_ZONE_END -> ReaderTapZone.BUTTONS
+    position.y > size.height * FOOTER_ZONE_START -> ReaderTapZone.FOOTER
     position.y > size.height * BOTTOM_ZONE_START -> ReaderTapZone.TEXT_SETTINGS
     position.x < size.width / 2f -> ReaderTapZone.PAGE_UP
     else -> ReaderTapZone.PAGE_DOWN

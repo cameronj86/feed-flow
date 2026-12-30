@@ -28,6 +28,8 @@ class ReaderPageTest {
         assertEquals(ReaderTapZone.PAGE_UP, readerTapZone(Offset(x = 100f, y = 600f), size))
         assertEquals(ReaderTapZone.PAGE_DOWN, readerTapZone(Offset(x = 700f, y = 600f), size))
         assertEquals(ReaderTapZone.TEXT_SETTINGS, readerTapZone(Offset(x = 100f, y = 1000f), size))
+        assertEquals(ReaderTapZone.TEXT_SETTINGS, readerTapZone(Offset(x = 100f, y = 1210f), size))
+        assertEquals(ReaderTapZone.FOOTER, readerTapZone(Offset(x = 100f, y = 1220f), size))
     }
 
     @Test
@@ -48,6 +50,24 @@ class ReaderPageTest {
 
         repeat(times = 10) { turn(up = false) }
         assertEquals(TallWebView.CONTENT_HEIGHT - TallWebView.HEIGHT, webView.scrollY)
+    }
+
+    @Test
+    fun `the footer shows what is left`() {
+        page.updateProgress()
+        assertEquals(0f, page.progress)
+
+        webView.scrollTo(0, 750)
+        page.onScrolled()
+        assertEquals(0.25f, page.progress)
+        assertEquals(75, percentLeft(0.25f))
+        assertEquals(1, percentLeft(0.999f))
+        assertEquals(0, percentLeft(1f))
+
+        assertEquals(6, minutesLeft(progress = 0.25f, words = 1_600))
+        assertEquals(1, minutesLeft(progress = 0.99f, words = 1_600))
+        assertEquals(null, minutesLeft(progress = 1f, words = 1_600))
+        assertEquals(null, minutesLeft(progress = 0f, words = 20))
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.prof18.feedflow.core.model.NotificationMode
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
 import com.prof18.feedflow.core.model.ReaderFontFamily
 import com.prof18.feedflow.core.model.ReaderFontSettings
+import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ThemeMode
@@ -359,6 +360,9 @@ class SettingsRepository(
                 SettingsFields.READER_PAGE_TURN_PERCENT.name,
                 defaults.pageTurnPercent,
             ),
+            footer = settings.getStringOrNull(SettingsFields.READER_FOOTER.name)
+                ?.let { name -> ReaderFooter.entries.firstOrNull { it.name == name } }
+                ?: defaults.footer,
         )
     }
 
@@ -367,6 +371,7 @@ class SettingsRepository(
         settings[SettingsFields.READER_SWIPE_ARTICLES.name] = value.isSwipeBetweenArticlesEnabled
         settings[SettingsFields.READER_SWIPE_DISTANCE_PERCENT.name] = value.swipeDistancePercent
         settings[SettingsFields.READER_PAGE_TURN_PERCENT.name] = value.pageTurnPercent
+        settings[SettingsFields.READER_FOOTER.name] = value.footer.name
         readerGestureSettingsMutableState.value = value
     }
 
@@ -533,4 +538,5 @@ private enum class SettingsFields {
     READER_SWIPE_ARTICLES,
     READER_SWIPE_DISTANCE_PERCENT,
     READER_PAGE_TURN_PERCENT,
+    READER_FOOTER,
 }

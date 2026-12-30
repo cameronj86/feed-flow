@@ -90,6 +90,7 @@ import com.prof18.feedflow.core.model.AudioEnclosure
 import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ThemeMode
@@ -149,6 +150,7 @@ internal fun ReaderModeScreen(
     onOpenAudioEpisode: ((AudioEpisode) -> Unit)? = null,
     gestureSettings: ReaderGestureSettings = ReaderGestureSettings(),
     peekAdjacentArticle: (next: Boolean) -> FeedItem? = { null },
+    onShowNextFooter: () -> Unit = {},
 ) {
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
     val articleReportState by readerModeViewModel.articleReportState.collectAsStateWithLifecycle()
@@ -169,6 +171,7 @@ internal fun ReaderModeScreen(
     var fullscreenImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
     val gestures = gestureSettings.withAccessibleButtons()
     val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
+    val footerHeight = gestures.footerHeight(readerModeState)
     var showTextSettings by remember { mutableStateOf(false) }
     val page = remember { ReaderPage() }
     var readyArticleId by remember { mutableStateOf<String?>(null) }
@@ -181,6 +184,7 @@ internal fun ReaderModeScreen(
     val turnPage = rememberPageTurner(
         page = page,
         percent = gestures.pageTurnPercent,
+        footerHeight = footerHeight,
         coveredByPlayerPx = toolbarHeightPx.takeIf { audioState.episode != null },
     )
 
@@ -195,7 +199,14 @@ internal fun ReaderModeScreen(
             peekAdjacentArticle = peekAdjacentArticle,
             onOpenNextArticle = onNavigateToNext,
             onOpenPreviousArticle = onNavigateToPrevious,
-            onTap = { zone -> buttons.onTap(zone, turnPage, showTextSettings = { showTextSettings = true }) },
+            onTap = { zone ->
+                buttons.onTap(
+                    zone = zone,
+                    turnPage = turnPage,
+                    showTextSettings = { showTextSettings = true },
+                    showNextFooter = onShowNextFooter,
+                )
+            },
         ) {
             Scaffold(
                 topBar = {
@@ -222,6 +233,7 @@ internal fun ReaderModeScreen(
                     scaffoldPadding = scaffoldPadding,
                     messageHeightPx = verificationMessageHeightPx,
                     messageVisible = hasVerificationMessage,
+                    footerHeight = footerHeight,
                 )
                 Box(
                     modifier = Modifier,
@@ -230,6 +242,13 @@ internal fun ReaderModeScreen(
                         areButtonsVisible = buttons.isVisible,
                         audioState = audioState,
                         modifier = Modifier.matchParentSize().zIndex(zIndex = 0.5f),
+                    )
+                    ReaderFooterBar(
+                        readerModeState = readerModeState,
+                        footer = gestures.footer,
+                        page = page,
+                        onClick = onShowNextFooter,
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(zIndex = 0.6f),
                     )
 
                     if (readerModeState !is ReaderModeState.Loading || audioState.episode != null) {
@@ -435,6 +454,7 @@ internal fun ReaderModeScreen(
 private fun rememberPageTurner(
     page: ReaderPage,
     percent: Int,
+    footerHeight: Dp,
     coveredByPlayerPx: StateFlow<Int>?,
 ): (up: Boolean) -> Unit {
     val density = LocalDensity.current
@@ -447,7 +467,7 @@ private fun rememberPageTurner(
             up = up,
             percent = percent,
             topInset = statusBars.getTop(density),
-            bottomInset = navigationBars.getBottom(density) + playerPx,
+            bottomInset = navigationBars.getBottom(density) + with(density) { footerHeight.roundToPx() } + playerPx,
             animate = animate,
         )
     }
@@ -492,15 +512,19 @@ private fun ReaderScrims(
     }
 }
 
-/** Hidden buttons can't be found with a screen reader, so it turns the tap zones off. */
+/** Hidden buttons can't be found with a screen reader, so it turns the tap zones off. The footer belongs to them. */
 @Composable
 private fun ReaderGestureSettings.withAccessibleButtons(): ReaderGestureSettings {
     val context = LocalContext.current
     val hasScreenReader = remember(context) {
         context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
     }
-    return if (hasScreenReader) copy(isTapZonesEnabled = false) else this
+    val hasTapZones = isTapZonesEnabled && !hasScreenReader
+    return copy(isTapZonesEnabled = hasTapZones, footer = if (hasTapZones) footer else ReaderFooter.HIDDEN)
 }
+
+private fun ReaderGestureSettings.footerHeight(state: ReaderModeState): Dp =
+    if (footer == ReaderFooter.HIDDEN || state !is ReaderModeState.Success) 0.dp else READER_FOOTER_HEIGHT
 
 /** Keeps every scaffold inset and adds the height of the verification or save message above the content. */
 @Composable
@@ -509,6 +533,7 @@ private fun readerContentPadding(
     scaffoldPadding: PaddingValues,
     messageHeightPx: Int,
     messageVisible: Boolean,
+    footerHeight: Dp,
 ): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     val messageHeight = if (messageVisible) with(LocalDensity.current) { messageHeightPx.toDp() } else 0.dp
@@ -516,7 +541,7 @@ private fun readerContentPadding(
         start = scaffoldPadding.calculateStartPadding(layoutDirection),
         end = scaffoldPadding.calculateEndPadding(layoutDirection),
         top = scaffoldPadding.calculateTopPadding() + messageHeight,
-        bottom = scaffoldPadding.calculateBottomPadding(),
+        bottom = scaffoldPadding.calculateBottomPadding() + footerHeight,
     )
 }
 
