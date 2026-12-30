@@ -15,7 +15,10 @@ import com.prof18.feedflow.android.ui.theme.FeedFlowTheme
 import com.prof18.feedflow.android.ui.utils.ProvideFeedFlowStrings
 import com.prof18.feedflow.android.ui.utils.rememberFeedFlowStrings
 import com.prof18.feedflow.i18n.EnFeedFlowStrings
+import com.prof18.feedflow.shared.domain.readingstats.ReadingSource
+import com.prof18.feedflow.shared.domain.readingstats.ReadingStats
 import com.prof18.feedflow.shared.domain.readingstats.ReadingStatsReport
+import com.prof18.feedflow.shared.domain.readingstats.SharedReadingStatus
 import com.prof18.feedflow.shared.domain.readingstats.StatsPeriod
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,6 +33,7 @@ class ReadingStatsScreenContentTest {
     val compose = createComposeRule()
 
     private val selectedPeriods = mutableListOf<StatsPeriod>()
+    private val selectedSources = mutableListOf<ReadingSource>()
 
     @Test
     fun showsTheEmptyMessageWithoutHistory() {
@@ -68,16 +72,58 @@ class ReadingStatsScreenContentTest {
         compose.onNodeWithText("Sun 4 Jan: ${day.minutes} min, ${day.articles} articles finished").assertExists()
     }
 
-    private fun setContent(report: ReadingStatsReport) {
+    @Test
+    fun sourcesAreOnlySelectableWithASharedFolder() {
+        setContent(previewReadingStatsReport, sharedStatus = null)
+
+        compose.onNodeWithTag(ReadingStatsE2eIds.SOURCE).assertDoesNotExist()
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsShareChoose).assertExists()
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsShareStop).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSharedFolderShowsTheSourcesAndItsFiles() {
+        setContent(previewReadingStatsReport)
+
+        compose.onNodeWithText("Joey").performClick()
+        assertEquals(listOf(ReadingSource.JOEY), selectedSources)
+        compose.onNodeWithText("Also counting feedflow-phone-1a2b3c.json, joey-tablet.json").assertExists()
+    }
+
+    @Test
+    fun problemsWithTheSharedFolderAreShown() {
+        setContent(
+            report = previewReadingStatsReport.copy(since = null),
+            source = ReadingSource.JOEY,
+            sharedStatus = SharedReadingStatus(
+                folder = "Sync/db",
+                isAvailable = true,
+                unreadableFiles = listOf("joey-tablet.json"),
+            ),
+        )
+
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsEmptyJoey).assertExists()
+        compose.onNodeWithText("Couldn't read joey-tablet.json").assertExists()
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsShareNoFiles).assertDoesNotExist()
+    }
+
+    private fun setContent(
+        report: ReadingStatsReport,
+        source: ReadingSource = ReadingSource.ALL,
+        sharedStatus: SharedReadingStatus? = previewReadingStats.sharedStatus,
+    ) {
         compose.setContent {
             FeedFlowTheme {
                 ProvideFeedFlowStrings(rememberFeedFlowStrings()) {
                     ReadingStatsScreenContent(
-                        report = report,
+                        stats = ReadingStats(report, source, sharedStatus),
                         navigateBack = {},
                         onPeriodSelected = selectedPeriods::add,
                         onEarlierClick = {},
                         onLaterClick = {},
+                        onSourceSelected = selectedSources::add,
+                        onChooseFolderClick = {},
+                        onStopSharingClick = {},
                     )
                 }
             }

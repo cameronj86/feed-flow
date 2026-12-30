@@ -55,8 +55,5 @@ SELECT COUNT(*) FROM article_event WHERE type = :type AND happened_at >= :since;
 selectAllSessions:
 SELECT * FROM reading_session ORDER BY _id;
 
-selectSessions:
-SELECT started_at, active_ms, words_read FROM reading_session;
-
-selectEvents:
-SELECT happened_at, title, domain, tags, words FROM article_event WHERE type = :type ORDER BY _id;
+selectAllEvents:
+SELECT * FROM article_event ORDER BY _id;

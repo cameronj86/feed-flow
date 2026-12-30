@@ -6,6 +6,7 @@ import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
 import com.prof18.feedflow.readinglog.db.Reading_session
+import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.presentation.ReadingStatsViewModel
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.TestDispatcherProvider.testDispatcher
@@ -31,6 +32,8 @@ class ReadingLogTest : KoinTestBase() {
 
     private val databaseHelper: DatabaseHelper by inject()
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { ReadingLogDB.Schema.create(it) }
+    private val settingsRepository: SettingsRepository by inject()
+    private val folder = FakeSharedReadingFolder()
     private val timeSource = TestTimeSource()
     private var now: Instant = at("2026-12-30T12:00")
 
@@ -39,6 +42,7 @@ class ReadingLogTest : KoinTestBase() {
             driver = driver,
             dispatcher = testDispatcher,
             databaseHelper = databaseHelper,
+            sharedLogs = SharedReadingLogs(folder, testLogger),
             clock = object : Clock {
                 override fun now() = this@ReadingLogTest.now
             },
@@ -158,24 +162,101 @@ class ReadingLogTest : KoinTestBase() {
     fun `the view model moves between periods but never into the future`() = runTest(testDispatcher) {
         now = at("2026-12-30T10:00")
         read(article("a", words = 100), minutes = 1)
-        val viewModel = ReadingStatsViewModel(readingLog, firstDayOfWeek = { 1 })
+        val viewModel = viewModel()
 
         viewModel.refresh()
-        assertEquals(1, assertNotNull(viewModel.report.value).articles)
+        assertEquals(1, assertNotNull(viewModel.stats.value).report.articles)
 
         viewModel.showEarlier()
-        assertEquals(0, viewModel.report.value?.articles)
+        assertEquals(0, viewModel.stats.value?.report?.articles)
         viewModel.showLater()
         viewModel.showLater()
-        assertEquals(1, viewModel.report.value?.articles)
+        assertEquals(1, viewModel.stats.value?.report?.articles)
 
         viewModel.selectPeriod(StatsPeriod.YEAR)
-        assertEquals(12, viewModel.report.value?.bars?.size)
+        assertEquals(12, viewModel.stats.value?.report?.bars?.size)
     }
+
+    @Test
+    fun `without a shared folder the source is ignored and nothing is written`() = runTest(testDispatcher) {
+        read(article("a", words = 100), minutes = 1)
+
+        val stats = readingLog.getStats(ReadingSource.JOEY, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertEquals(1, stats.report.articles)
+        assertEquals(ReadingSource.FEEDFLOW, stats.source)
+        assertNull(stats.sharedStatus)
+        assertTrue(folder.files.isEmpty())
+    }
+
+    @Test
+    fun `choosing a folder writes the history so far, and every session updates it`() = runTest(testDispatcher) {
+        read(article("a", words = 100), minutes = 1)
+        val viewModel = viewModel()
+        viewModel.chooseFolder("Sync/db")
+
+        val file = folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)
+        val history = ReadingHistory.fromJson(file)
+        assertEquals("feedflow", history.app)
+        assertEquals("Tablet", history.device)
+        assertEquals("https://www.example.com/a", history.sessions.single().url)
+        assertEquals(LoggedEvent.READ, history.events.single().type)
+
+        read(article("b", words = 100), minutes = 1)
+        assertEquals(2, ReadingHistory.fromJson(folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)).sessions.size)
+
+        // Its own file isn't counted again
+        viewModel.refresh()
+        assertEquals(2, viewModel.stats.value?.report?.minutes)
+        assertEquals(emptyList(), viewModel.stats.value?.sharedStatus?.files)
+    }
+
+    @Test
+    fun `the toggle switches between Joey, FeedFlow and both, and is remembered`() = runTest(testDispatcher) {
+        read(article("a", words = 100), minutes = 1)
+        folder.files["joey-reading-history.json"] = JOEY_HISTORY
+        folder.choose("Sync/db")
+        val viewModel = viewModel()
+
+        viewModel.refresh()
+        assertEquals(ReadingSource.ALL, viewModel.stats.value?.source)
+        assertEquals(listOf("joey-reading-history.json"), viewModel.stats.value?.sharedStatus?.files)
+        assertEquals(2 to 4, viewModel.stats.value?.report?.let { it.articles to it.minutes })
+        assertEquals(
+            listOf("long reads", "tech"),
+            viewModel.stats.value?.report?.categories?.map { it.name },
+        )
+
+        viewModel.selectSource(ReadingSource.JOEY)
+        assertEquals(1 to 3, viewModel.stats.value?.report?.let { it.articles to it.minutes })
+        viewModel.selectSource(ReadingSource.FEEDFLOW)
+        assertEquals(1 to 1, viewModel.stats.value?.report?.let { it.articles to it.minutes })
+
+        val laterViewModel = viewModel()
+        laterViewModel.refresh()
+        assertEquals(ReadingSource.FEEDFLOW, laterViewModel.stats.value?.source)
+
+        viewModel.stopSharing()
+        assertNull(viewModel.stats.value?.sharedStatus)
+    }
+
+    @Test
+    fun `a folder that fails doesn't disturb the log`() = runTest(testDispatcher) {
+        folder.choose("Sync/db")
+        folder.isBroken = true
+        read(article("a", words = 100), minutes = 1)
+
+        val stats = readingLog.getStats(ReadingSource.ALL, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertEquals(1, stats.report.articles)
+        assertEquals(SharedReadingStatus("Sync/db", isAvailable = false), stats.sharedStatus)
+    }
+
+    private fun viewModel() =
+        ReadingStatsViewModel(readingLog, folder, settingsRepository, firstDayOfWeek = { 1 })
 
     private fun read(article: ReaderModeData, minutes: Int, viewport: ReadingViewport = WHOLE) {
         val session = readingLog.startSession(article, viewport)
         timeSource += minutes.minutes
+        now += minutes.minutes
         session.finish()
     }
 
@@ -183,7 +264,7 @@ class ReadingLogTest : KoinTestBase() {
         ReadingLogDB(driver).readingLogQueries.selectAllSessions().executeAsList()
 
     private suspend fun report(period: StatsPeriod, offset: Int = 0, firstDayOfWeek: Int = 1) =
-        readingLog.getReport(period, offset, firstDayOfWeek)
+        readingLog.getStats(ReadingSource.ALL, period, offset, firstDayOfWeek).report
 
     private fun article(id: String, words: Int) = ReaderModeData(
         id = FeedItemId(id),
@@ -202,5 +283,28 @@ class ReadingLogTest : KoinTestBase() {
     private companion object {
         val WHOLE = ReadingViewport(0.0, 1.0)
         const val ZONE = "America/New_York"
+
+        // As Joey exports it, for 30 December 2026 at 11:00 in New York
+        val JOEY_HISTORY = """
+            {
+             "version": 1,
+             "exported_at": 1798650000000,
+             "reading_session": [
+              {
+               "_id": 1, "started_at": 1798646400000, "active_ms": 180000, "words_read": 500,
+               "start_progress": 0.25, "end_progress": 1, "article_id": 42,
+               "url": "https://news.example.org/story?utm_source=rss", "title": "Story", "domain": "news.example.org",
+               "authors": null, "tags": "tech\nlong reads", "saved_at": 1798640000000, "words": 600
+              }
+             ],
+             "article_event": [
+              {
+               "_id": 1, "type": "READ", "happened_at": 1798646600000, "progress": null, "article_id": 42,
+               "url": "https://news.example.org/story?utm_source=rss", "title": "Story", "domain": "news.example.org",
+               "authors": null, "tags": "tech\nlong reads", "saved_at": 1798640000000, "words": 600
+              }
+             ]
+            }
+        """.trimIndent()
     }
 }

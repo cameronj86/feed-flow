@@ -75,9 +75,9 @@ class TrackReadingEffectTest {
         viewModel.refresh()
         compose.waitUntil(timeoutMillis = 5_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            viewModel.report.value != null
+            viewModel.stats.value != null
         }
-        val report = viewModel.report.value
+        val report = viewModel.stats.value?.report
         assertEquals(1, report?.articles)
         assertEquals(5, report?.words)
         assertEquals("example.com", report?.sites?.single()?.name)

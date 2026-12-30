@@ -1,7 +1,5 @@
 package com.prof18.feedflow.shared.domain.readingstats
 
-import com.prof18.feedflow.readinglog.db.SelectEvents
-import com.prof18.feedflow.readinglog.db.SelectSessions
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.DateTimeUnit
@@ -50,14 +48,15 @@ data class ReadingCount(val name: String, val count: Int)
 data class LongestArticle(val title: String, val words: Int)
 
 internal fun createReadingStatsReport(
-    sessions: List<SelectSessions>,
-    finished: List<SelectEvents>,
+    log: CombinedReadingLog,
     period: StatsPeriod,
     offset: Int,
     firstDayOfWeek: Int,
     now: Instant,
     timeZone: TimeZone,
 ): ReadingStatsReport {
+    val sessions = log.sessions
+    val finished = log.finished
     fun dayOf(ms: Long): Int = Instant.fromEpochMilliseconds(ms).toLocalDateTime(timeZone).date.toEpochDays().toInt()
 
     val todayDate = now.toLocalDateTime(timeZone).date
@@ -66,12 +65,12 @@ internal fun createReadingStatsReport(
     val firstDay = start.toEpochDays().toInt()
     val days = firstDay until start.plus(1, period.unit).toEpochDays().toInt()
 
-    val msByDay = sessions.groupBy { dayOf(it.started_at) }.mapValues { (_, list) -> list.sumOf { it.active_ms } }
+    val msByDay = sessions.groupBy { dayOf(it.startedAt) }.mapValues { (_, list) -> list.sumOf { it.activeMs } }
     val readingDays = msByDay.filterValues { it >= MIN_DAY_MS }.keys.sorted()
-    val since = (msByDay.keys + finished.map { dayOf(it.happened_at) }).minOrNull()
+    val since = (msByDay.keys + finished.map { dayOf(it.happenedAt) }).minOrNull()
 
-    val articles = finished.filter { dayOf(it.happened_at) in days }
-    val articlesByDay = articles.groupingBy { dayOf(it.happened_at) }.eachCount()
+    val articles = finished.filter { dayOf(it.happenedAt) in days }
+    val articlesByDay = articles.groupingBy { dayOf(it.happenedAt) }.eachCount()
 
     return ReadingStatsReport(
         period = period,
@@ -82,7 +81,7 @@ internal fun createReadingStatsReport(
         hasLater = offset < 0,
         since = since,
         articles = articles.size,
-        words = sessions.filter { dayOf(it.started_at) in days }.sumOf { it.words_read }.toInt(),
+        words = sessions.filter { dayOf(it.startedAt) in days }.sumOf { it.wordsRead }.toInt(),
         minutes = (msByDay.filterKeys { it in days }.values.sum() / MINUTE_MS).toInt(),
         bars = if (period == StatsPeriod.YEAR) {
             val byMonth = articlesByDay.entries.groupBy { LocalDate.fromEpochDays(it.key).month.number }
@@ -101,8 +100,8 @@ internal fun createReadingStatsReport(
         bestDay = articlesByDay.entries
             .maxWithOrNull(compareBy({ it.value }, { it.key }))
             ?.let { it.key - firstDay },
-        sites = articles.mapNotNull { it.domain }.countByName().take(MAX_SITES).toImmutableList(),
-        categories = articles.mapNotNull { it.tags }.countByName().take(MAX_CATEGORIES).toImmutableList(),
+        sites = articles.mapNotNull { it.domain?.removePrefix("www.") }.filter { it.isNotEmpty() }.countByName().take(MAX_SITES).toImmutableList(),
+        categories = articles.flatMap { it.tags.orEmpty().split('\n') }.filter { it.isNotEmpty() }.countByName().take(MAX_CATEGORIES).toImmutableList(),
     )
 }
 
