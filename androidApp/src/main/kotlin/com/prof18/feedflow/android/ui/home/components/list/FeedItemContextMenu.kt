@@ -22,8 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.prof18.feedflow.android.R
+import com.prof18.feedflow.android.readermode.LocalSaveToJoey
 import com.prof18.feedflow.android.ui.components.ConfirmationDialog
 import com.prof18.feedflow.android.ui.home.components.ShareCommentsIcon
 import com.prof18.feedflow.android.ui.icons.BookmarkIcon
@@ -67,6 +71,10 @@ internal fun FeedItemContextMenu(
             dismissOnClickOutside = true,
         ),
     ) {
+        if (feedItem.url.isNotBlank()) {
+            SaveToJoeyMenuItem(feedItem = feedItem, closeMenu = closeMenu)
+        }
+
         ChangeReadStatusMenuItem(
             feedItem = feedItem,
             onReadStatusClick = onReadStatusClick,
@@ -198,6 +206,22 @@ private fun ShareMenuItem(
                     url = feedItem.url,
                 ),
             )
+            closeMenu()
+        },
+    )
+}
+
+@Composable
+private fun SaveToJoeyMenuItem(
+    feedItem: FeedItem,
+    closeMenu: () -> Unit,
+) {
+    val saveToJoey = LocalSaveToJoey.current ?: return
+    DropdownMenuItem(
+        text = { Text(LocalFeedFlowStrings.current.readerModeSaveToJoey) },
+        leadingIcon = { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_joey), contentDescription = null) },
+        onClick = {
+            saveToJoey(FeedItemId(feedItem.id), feedItem.url)
             closeMenu()
         },
     )
