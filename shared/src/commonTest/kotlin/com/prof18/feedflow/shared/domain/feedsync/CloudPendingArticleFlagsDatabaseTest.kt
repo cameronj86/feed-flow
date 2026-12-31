@@ -280,6 +280,30 @@ class CloudPendingArticleFlagsDatabaseTest : KoinTestBase() {
     }
 
     @Test
+    fun `a cloud sync keeps the dates of articles that stay read`() = runTest(testDispatcher) {
+        seedItems("synced", "pending", "unread")
+        databaseHelper.ensureCloudSyncState(SESSION_ID)
+        databaseHelper.updateReadStatus(FeedItemId("synced"), isRead = true)
+        databaseHelper.updateReadStatus(FeedItemId("pending"), isRead = true, cloudSessionId = SESSION_ID)
+        sqlDriver.execute(null, "UPDATE feed_item SET read_at = 1000 WHERE url_hash = 'synced'", 0)
+        sqlDriver.execute(null, "UPDATE feed_item SET read_at = 2000 WHERE url_hash = 'pending'", 0)
+
+        for (replaceAll in listOf(true, false)) {
+            databaseHelper.updateFeedItemReadAndBookmarked(
+                syncedFeedItems = listOf(
+                    SyncedFeedItem("synced", isRead = true, isBookmarked = false),
+                    SyncedFeedItem("pending", isRead = false, isBookmarked = false),
+                ),
+                cloudSessionId = SESSION_ID,
+                replaceAll = replaceAll,
+            )
+
+            val readItems = databaseHelper.getFeedItems(FeedFilter.Read, 10, true, FeedOrder.NEWEST_FIRST)
+            assertEquals(listOf("pending" to 2000L, "synced" to 1000L), readItems.map { it.url_hash to it.read_at })
+        }
+    }
+
+    @Test
     fun `pending insert failure rolls back the visible edit`() = runTest(testDispatcher) {
         seedItems("item-1")
         databaseHelper.ensureCloudSyncState(SESSION_ID)

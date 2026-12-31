@@ -80,6 +80,7 @@ internal class FeedStateRepository(
     private val publishMutex = Mutex()
     private var lastFetchedPubDate: Long? = null
     private var lastFetchedUrlHash: String? = null
+    private var lastFetchedReadAt: Long? = null
     private var hasMorePages: Boolean = true
     private var isLoadingMore: Boolean = false
     private var latestSelection: Int = 0
@@ -94,7 +95,7 @@ internal class FeedStateRepository(
             feedListState.value
         }
         return try {
-            val feedOrder = feedAppearanceSettingsRepository.getFeedOrder()
+            val feedOrder = getOrder(listAtStart.feedFilter)
 
             val feeds = executeWithRetry {
                 databaseHelper.getFeedItems(
@@ -143,6 +144,15 @@ internal class FeedStateRepository(
             false
         }
     }
+
+    private fun getOrder(feedFilter: FeedFilter): FeedOrder = when (feedFilter) {
+        FeedFilter.Read -> feedAppearanceSettingsRepository.getReadListOrder()
+        else -> feedAppearanceSettingsRepository.getFeedOrder()
+    }
+
+    // The date the list of this filter is sorted by.
+    private fun SelectFeeds.sortDate(feedFilter: FeedFilter): Long? =
+        if (feedFilter == FeedFilter.Read) read_at else pub_date
 
     private fun FeedListState.isStillSelected(): Boolean = switchId == feedListState.value.switchId
 
@@ -232,12 +242,14 @@ internal class FeedStateRepository(
             }
             val knownIds = list.items.mapTo(hashSetOf()) { it.id } + knownPage.map { it.url_hash }
             // Reading articles moves older ones up into the newest page: those are not new.
-            val oldestKnownDate = knownPage.lastOrNull()?.pub_date ?: Long.MIN_VALUE
+            val oldestKnownDate = knownPage.lastOrNull()?.sortDate(list.feedFilter) ?: Long.MIN_VALUE
             val feeds = getNewestPage(list.feedFilter)
             publishMutex.withLock {
                 if (!list.isStillSelected() || mutableFeedListVersion.value != listVersion) return
                 pendingNewArticlesMutableState.update {
-                    feeds.count { it.url_hash !in knownIds && (it.pub_date ?: oldestKnownDate) > oldestKnownDate }
+                    feeds.count {
+                        it.url_hash !in knownIds && (it.sortDate(list.feedFilter) ?: oldestKnownDate) > oldestKnownDate
+                    }
                 }
             }
         } catch (_: Throwable) {
@@ -258,15 +270,17 @@ internal class FeedStateRepository(
         val listAtStart: FeedListState
         val cursorPubDate: Long?
         val cursorUrlHash: String?
+        val cursorReadAt: Long?
         publishMutex.withLock {
             if (!hasMorePages || isLoadingMore) return
             isLoadingMore = true
             listAtStart = feedListState.value
             cursorPubDate = lastFetchedPubDate
             cursorUrlHash = lastFetchedUrlHash
+            cursorReadAt = lastFetchedReadAt
         }
         try {
-            val feedOrder = feedAppearanceSettingsRepository.getFeedOrder()
+            val feedOrder = getOrder(listAtStart.feedFilter)
             val feeds = executeWithRetry {
                 databaseHelper.getFeedItems(
                     feedFilter = listAtStart.feedFilter,
@@ -275,6 +289,7 @@ internal class FeedStateRepository(
                     sortOrder = feedOrder,
                     lastPubDate = cursorPubDate,
                     lastUrlHash = cursorUrlHash,
+                    lastReadAt = cursorReadAt,
                 )
             }
             val newItems = feeds.toFeedItems()
@@ -305,6 +320,7 @@ internal class FeedStateRepository(
         val lastRow = fetchedRows.lastOrNull()
         lastFetchedPubDate = lastRow?.pub_date
         lastFetchedUrlHash = lastRow?.url_hash
+        lastFetchedReadAt = lastRow?.read_at
     }
 
     suspend fun updateFeedFilter(feedFilter: FeedFilter, beforeLoad: suspend () -> Unit = {}) {
@@ -342,6 +358,7 @@ internal class FeedStateRepository(
         // The cleared list has no next page until the first one is loaded.
         lastFetchedPubDate = null
         lastFetchedUrlHash = null
+        lastFetchedReadAt = null
         hasMorePages = false
         isLoadingMore = false
         // The new list opens at the top; the old position must not hold back a sync.

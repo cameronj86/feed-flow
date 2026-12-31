@@ -149,6 +149,7 @@ class AndroidFeedSwitchTest {
                                 viewMenuState = HomeViewMenuState(
                                     feedOrder = FeedOrder.NEWEST_FIRST,
                                     showReadArticlesTimeline = false,
+                                    isSortedByReadDate = false,
                                 ),
                                 onFeedOrderChange = {},
                                 onShowReadArticlesTimelineChange = {},

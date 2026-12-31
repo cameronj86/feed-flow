@@ -1,0 +1,11 @@
+ALTER TABLE feed_item ADD COLUMN read_at INTEGER;
+
+CREATE TRIGGER IF NOT EXISTS set_read_at_on_read
+AFTER UPDATE OF is_read ON feed_item
+FOR EACH ROW
+WHEN new.is_read = 1 AND old.is_read = 0
+BEGIN
+  UPDATE feed_item
+  SET read_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
+  WHERE url_hash = new.url_hash;
+END;

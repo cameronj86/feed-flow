@@ -49,6 +49,16 @@ is dated:
 | ASC | dated | only later dated rows (undated already passed at the head) |
 | ASC | undated | remaining undated rows, **plus all dated** |
 
+## The Read list
+
+It sorts by `read_at`, the date an article was read, and has its own order setting, so it has its own query (`selectReadFeeds`)
+with the cursor `(read_at, pub_date, url_hash)`. `pub_date` is in it because everything marked as read at once shares a
+`read_at`. Missing dates count as 0 in both the predicate and the `ORDER BY`, so it needs no null branches.
+
+The `set_read_at_on_read` trigger sets `read_at` whenever `is_read` turns to 1. Articles read before that column existed,
+or that were already read when they arrived, have none and sort as the oldest. A cloud sync clears and sets all flags
+again, so `updateFeedItemReadAndBookmarked` puts the old dates back.
+
 ## Easy to break
 
 - The first-page gate tests `:lastUrlHash IS NULL`, not `:lastPubDate` — a real cursor

@@ -185,6 +185,7 @@ class DatabaseHelper(
             unreadCount = source.unread_count,
         )
 
+    /** The Read list is sorted by the date the articles were read, everything else by publish date. */
     suspend fun getFeedItems(
         feedFilter: FeedFilter,
         pageSize: Long,
@@ -192,7 +193,20 @@ class DatabaseHelper(
         sortOrder: FeedOrder,
         lastPubDate: Long? = null,
         lastUrlHash: String? = null,
+        lastReadAt: Long? = null,
     ): List<SelectFeeds> = withContext(backgroundDispatcher) {
+        if (feedFilter == FeedFilter.Read) {
+            return@withContext dbRef.feedItemQueries
+                .selectReadFeeds(
+                    sortOrder = sortOrder.sqlValue,
+                    lastUrlHash = lastUrlHash,
+                    lastReadAt = lastReadAt ?: 0,
+                    lastPubDate = lastPubDate ?: 0,
+                    pageSize = pageSize,
+                    mapper = ::SelectFeeds,
+                )
+                .executeAsList()
+        }
         dbRef.feedItemQueries
             .selectFeeds(
                 sortOrder = sortOrder.sqlValue,
@@ -1339,6 +1353,9 @@ class DatabaseHelper(
         replaceAll: Boolean = false,
         withCurrentSession: (() -> Unit) -> Unit = { it() },
     ) = cloudMutation(withCurrentSession, suspensionGuardReason = "Syncing article status") {
+        // An article that is read before and after this can be unread in between, which would make it count as
+        // read just now.
+        val readDates = dbRef.feedItemQueries.selectReadDates().executeAsList()
         if (replaceAll) {
             dbRef.feedItemQueries.resetAllFeedItemFlags()
         }
@@ -1371,6 +1388,7 @@ class DatabaseHelper(
                     }
                 }
         }
+        readDates.forEach { dbRef.feedItemQueries.restoreReadDate(readAt = it.read_at, urlHash = it.url_hash) }
     }
 
     suspend fun getFeedItemsForSync(): List<SyncedFeedItem> = withContext(backgroundDispatcher) {

@@ -551,6 +551,7 @@
     <string name="settings_feed_layout_grid_toggle">Use grid on wide screens</string>
     <string name="feed_layout_title">Feed layout</string>
     <string name="settings_feed_order_title">Sort by date</string>
+    <string name="settings_read_list_order_title">Sort by date read</string>
     <string name="settings_feed_order_newest_first">Newest first</string>
     <string name="settings_feed_order_oldest_first">Oldest first</string>
     <string name="reader_mode_archive_button">Open in archive.is</string>

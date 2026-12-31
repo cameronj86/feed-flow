@@ -199,6 +199,7 @@ class SelectedFeedsMapperTest {
         is_bookmarked = false,
         notification_sent = false,
         audio_url = audioUrl,
+        read_at = null,
         feed_source_title = "Feed Source",
         feed_source_id = "source-1",
         feed_source_url = "https://example.com/feed.xml",

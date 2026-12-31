@@ -1,5 +1,6 @@
 package com.prof18.feedflow.shared.presentation
 
+import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedOrder
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
 import com.prof18.feedflow.shared.test.KoinTestBase
@@ -9,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.koin.test.inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ViewMenuStateCrossVmSyncTest : KoinTestBase() {
@@ -64,5 +66,28 @@ class ViewMenuStateCrossVmSyncTest : KoinTestBase() {
 
             assertEquals(FeedOrder.OLDEST_FIRST, homeViewModel.viewMenuState.value.feedOrder)
             assertEquals(FeedOrder.OLDEST_FIRST, menuBarViewModel.state.value.feedOrder)
+        }
+
+    @Test
+    fun `the Read list and the other lists keep separate orders`() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+            homeViewModel.updateFeedOrder(FeedOrder.OLDEST_FIRST)
+            advanceUntilIdle()
+
+            homeViewModel.onFeedFilterSelected(FeedFilter.Read)
+            advanceUntilIdle()
+            assertEquals(FeedOrder.NEWEST_FIRST, homeViewModel.viewMenuState.value.feedOrder)
+            assertTrue(homeViewModel.viewMenuState.value.isSortedByReadDate)
+
+            homeViewModel.updateFeedOrder(FeedOrder.OLDEST_FIRST)
+            homeViewModel.updateFeedOrder(FeedOrder.NEWEST_FIRST)
+            advanceUntilIdle()
+            assertEquals(FeedOrder.OLDEST_FIRST, menuBarViewModel.state.value.feedOrder)
+
+            homeViewModel.onFeedFilterSelected(FeedFilter.Timeline)
+            advanceUntilIdle()
+            assertEquals(FeedOrder.OLDEST_FIRST, homeViewModel.viewMenuState.value.feedOrder)
+            assertFalse(homeViewModel.viewMenuState.value.isSortedByReadDate)
         }
 }

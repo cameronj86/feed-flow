@@ -15,7 +15,8 @@ CREATE TABLE feed_item (
     notification_sent INTEGER AS Boolean NOT NULL DEFAULT 0,
     is_blocked INTEGER AS Boolean NOT NULL DEFAULT 0,
     content_fetched INTEGER AS Boolean NOT NULL DEFAULT 0,
-    audio_url TEXT
+    audio_url TEXT,
+    read_at INTEGER
 );
 
 CREATE INDEX idx_feed_item_feed_source_id ON feed_item(feed_source_id);
@@ -71,7 +72,7 @@ AND (:isHidden IS NULL OR COALESCE(feed_source_preferences.is_hidden, 0) = :isHi
 AND is_blocked = 0;
 
 selectFeeds:
-SELECT feed_item.url_hash, feed_item.url, feed_item.title, subtitle, image_url, pub_date, comments_url, is_read, is_bookmarked, notification_sent, audio_url, feed_source.title AS feed_source_title, feed_source.url_hash AS feed_source_id, feed_source.url AS feed_source_url, feed_source.last_sync_timestamp AS feed_source_last_sync_timestamp, feed_source_category.id AS feed_source_category_id, feed_source_category.title AS feed_source_category_title, feed_source.logo_url AS feed_source_logo_url, feed_source_preferences.article_open_mode AS feed_source_article_open_mode, feed_source_preferences.is_hidden AS feed_source_is_hidden, feed_source_preferences.is_pinned AS feed_source_is_pinned, feed_source_preferences.notifications_enabled AS feed_source_notifications_enabled, feed_source_preferences.hide_images AS feed_source_hide_images, feed_source.fetch_failed AS feed_source_fetch_failed FROM feed_item
+SELECT feed_item.url_hash, feed_item.url, feed_item.title, subtitle, image_url, pub_date, comments_url, is_read, is_bookmarked, notification_sent, audio_url, read_at, feed_source.title AS feed_source_title, feed_source.url_hash AS feed_source_id, feed_source.url AS feed_source_url, feed_source.last_sync_timestamp AS feed_source_last_sync_timestamp, feed_source_category.id AS feed_source_category_id, feed_source_category.title AS feed_source_category_title, feed_source.logo_url AS feed_source_logo_url, feed_source_preferences.article_open_mode AS feed_source_article_open_mode, feed_source_preferences.is_hidden AS feed_source_is_hidden, feed_source_preferences.is_pinned AS feed_source_is_pinned, feed_source_preferences.notifications_enabled AS feed_source_notifications_enabled, feed_source_preferences.hide_images AS feed_source_hide_images, feed_source.fetch_failed AS feed_source_fetch_failed FROM feed_item
 INNER JOIN feed_source
 ON feed_item.feed_source_id == feed_source.url_hash
 LEFT JOIN feed_source_category
@@ -135,6 +136,55 @@ ORDER BY
     CASE WHEN :sortOrder = 'ASC' THEN pub_date END ASC,
     CASE WHEN :sortOrder = 'ASC' THEN feed_item.url_hash END ASC,
     CASE WHEN :sortOrder = 'DESC' THEN pub_date END DESC,
+    CASE WHEN :sortOrder = 'DESC' THEN feed_item.url_hash END DESC
+LIMIT :pageSize;
+
+-- The Read list: like selectFeeds, but sorted by when the article was read. Articles read before read_at
+-- existed, or that arrived already read, have none and sort as the oldest, by publish date.
+-- The cursor must mirror the ORDER BY. See docs/PAGINATION.md.
+selectReadFeeds:
+SELECT feed_item.url_hash, feed_item.url, feed_item.title, subtitle, image_url, pub_date, comments_url, is_read, is_bookmarked, notification_sent, audio_url, read_at, feed_source.title AS feed_source_title, feed_source.url_hash AS feed_source_id, feed_source.url AS feed_source_url, feed_source.last_sync_timestamp AS feed_source_last_sync_timestamp, feed_source_category.id AS feed_source_category_id, feed_source_category.title AS feed_source_category_title, feed_source.logo_url AS feed_source_logo_url, feed_source_preferences.article_open_mode AS feed_source_article_open_mode, feed_source_preferences.is_hidden AS feed_source_is_hidden, feed_source_preferences.is_pinned AS feed_source_is_pinned, feed_source_preferences.notifications_enabled AS feed_source_notifications_enabled, feed_source_preferences.hide_images AS feed_source_hide_images, feed_source.fetch_failed AS feed_source_fetch_failed FROM feed_item
+INNER JOIN feed_source
+ON feed_item.feed_source_id == feed_source.url_hash
+LEFT JOIN feed_source_category
+ON feed_source.category_id == feed_source_category.id
+LEFT JOIN feed_source_preferences
+ON feed_source.url_hash = feed_source_preferences.feed_source_id
+WHERE is_read = 1
+AND is_blocked = 0
+AND (
+    :lastUrlHash IS NULL
+    OR (
+        :sortOrder = 'DESC'
+        AND (
+            COALESCE(read_at, 0) < :lastReadAt
+            OR (COALESCE(read_at, 0) = :lastReadAt AND COALESCE(pub_date, 0) < :lastPubDate)
+            OR (
+                COALESCE(read_at, 0) = :lastReadAt
+                AND COALESCE(pub_date, 0) = :lastPubDate
+                AND feed_item.url_hash < :lastUrlHash
+            )
+        )
+    )
+    OR (
+        :sortOrder = 'ASC'
+        AND (
+            COALESCE(read_at, 0) > :lastReadAt
+            OR (COALESCE(read_at, 0) = :lastReadAt AND COALESCE(pub_date, 0) > :lastPubDate)
+            OR (
+                COALESCE(read_at, 0) = :lastReadAt
+                AND COALESCE(pub_date, 0) = :lastPubDate
+                AND feed_item.url_hash > :lastUrlHash
+            )
+        )
+    )
+)
+ORDER BY
+    CASE WHEN :sortOrder = 'ASC' THEN COALESCE(read_at, 0) END ASC,
+    CASE WHEN :sortOrder = 'ASC' THEN COALESCE(pub_date, 0) END ASC,
+    CASE WHEN :sortOrder = 'ASC' THEN feed_item.url_hash END ASC,
+    CASE WHEN :sortOrder = 'DESC' THEN COALESCE(read_at, 0) END DESC,
+    CASE WHEN :sortOrder = 'DESC' THEN COALESCE(pub_date, 0) END DESC,
     CASE WHEN :sortOrder = 'DESC' THEN feed_item.url_hash END DESC
 LIMIT :pageSize;
 
@@ -315,6 +365,14 @@ resetAllFeedItemFlags:
 UPDATE feed_item
 SET is_read = 0,
     is_bookmarked = 0;
+
+selectReadDates:
+SELECT url_hash, read_at FROM feed_item WHERE is_read = 1;
+
+restoreReadDate:
+UPDATE feed_item
+SET read_at = :readAt
+WHERE url_hash = :urlHash AND is_read = 1;
 
 updateAllReadStatus:
 UPDATE feed_item
@@ -625,6 +683,17 @@ BEGIN
     ) THEN 1
     ELSE 0
   END
+  WHERE url_hash = new.url_hash;
+END;
+
+-- A trigger, so that every way of marking an article as read records the date.
+CREATE TRIGGER IF NOT EXISTS set_read_at_on_read
+AFTER UPDATE OF is_read ON feed_item
+FOR EACH ROW
+WHEN new.is_read = 1 AND old.is_read = 0
+BEGIN
+  UPDATE feed_item
+  SET read_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
   WHERE url_hash = new.url_hash;
 END;
 

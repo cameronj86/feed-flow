@@ -36,7 +36,11 @@ struct HomeViewOptionsSheet: View {
                         Text(feedFlowStrings.settingsFeedOrderOldestFirst)
                             .tag(FeedOrder.oldestFirst)
                     } label: {
-                        Text(feedFlowStrings.settingsFeedOrderTitle)
+                        Text(
+                            state.isSortedByReadDate
+                                ? feedFlowStrings.settingsReadListOrderTitle
+                                : feedFlowStrings.settingsFeedOrderTitle
+                        )
                     }
 
                     Toggle(isOn: showReadBinding) {
