@@ -80,6 +80,7 @@ internal fun HomeScreen(
     val isUnreadCountHidden by homeViewModel.isUnreadCountHidden.collectAsStateWithLifecycle()
     val feedFontSizes by homeViewModel.feedFontSizeState.collectAsStateWithLifecycle()
     val swipeActions by homeViewModel.swipeActions.collectAsStateWithLifecycle()
+    val isDoubleTapToBookmarkEnabled by homeViewModel.isDoubleTapToBookmarkEnabled.collectAsStateWithLifecycle()
     val feedOperation by homeViewModel.feedOperationState.collectAsStateWithLifecycle()
     val feedLayout by homeViewModel.feedLayout.collectAsStateWithLifecycle()
     val isGridLayoutEnabled by homeViewModel.isGridLayoutEnabled.collectAsStateWithLifecycle()
@@ -162,6 +163,7 @@ internal fun HomeScreen(
         loadingState,
         feedFontSizes,
         swipeActions,
+        isDoubleTapToBookmarkEnabled,
         feedLayout,
         isGridLayoutEnabled,
         isSyncUploadRequired,
@@ -179,6 +181,7 @@ internal fun HomeScreen(
             feedFontSizes = feedFontSizes,
             currentFeedFilter = currentFeedFilter,
             swipeActions = swipeActions,
+            isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
             feedLayout = feedLayout,
             isGridLayoutEnabled = isGridLayoutEnabled,
             isSyncUploadRequired = isSyncUploadRequired,

@@ -510,6 +510,8 @@
     <string name="settings_swipe_action_toggle_bookmark">Add or remove bookmark</string>
     <string name="settings_swipe_action_open_in_browser">Open in browser</string>
     <string name="settings_swipe_action_none">None</string>
+    <string name="settings_double_tap_to_bookmark">Double-tap to bookmark</string>
+    <string name="settings_double_tap_to_bookmark_description">Articles open slightly faster with this off</string>
     <string name="settings_notification_no_feed">No feeds yet. Add a feed to get notifications for it.</string>
     <string name="settings_notifications_enable_all_title">Enable all notifications</string>
     <string name="notification_channel_description">Notifications for new articles in your feeds</string>

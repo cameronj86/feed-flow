@@ -7,6 +7,9 @@ import com.prof18.feedflow.core.model.FeedListSettingsState
 import com.prof18.feedflow.core.model.FeedOrder
 import com.prof18.feedflow.core.model.SwipeActionType
 import com.prof18.feedflow.core.model.SwipeActions
+import com.prof18.feedflow.core.model.SwipeDirection
+import com.prof18.feedflow.shared.currentOS
+import com.prof18.feedflow.shared.domain.model.CurrentOS
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.set
@@ -43,6 +46,43 @@ class FeedAppearanceSettingsRepositoryTest : KoinTestBase() {
         )
         assertEquals(repository.swipeActions.value.leftSwipeAction, defaultState.leftSwipeActionType)
         assertEquals(repository.swipeActions.value.rightSwipeAction, defaultState.rightSwipeActionType)
+    }
+
+    @Test
+    fun `a default swipe action applies until another one is chosen`() {
+        val settings = MapSettings()
+        val repository = FeedAppearanceSettingsRepository(settings, SwipeActionType.TOGGLE_READ_STATUS)
+
+        assertEquals(
+            SwipeActions(SwipeActionType.TOGGLE_READ_STATUS, SwipeActionType.TOGGLE_READ_STATUS),
+            repository.swipeActions.value,
+        )
+
+        repository.setSwipeAction(SwipeDirection.RIGHT, SwipeActionType.NONE)
+
+        assertEquals(
+            SwipeActions(SwipeActionType.TOGGLE_READ_STATUS, SwipeActionType.NONE),
+            FeedAppearanceSettingsRepository(settings, SwipeActionType.TOGGLE_READ_STATUS).swipeActions.value,
+        )
+    }
+
+    @Test
+    fun `only Android swipes to mark as read on a fresh install`() {
+        val expected = if (currentOS == CurrentOS.Android) SwipeActionType.TOGGLE_READ_STATUS else SwipeActionType.NONE
+
+        assertEquals(SwipeActions(expected, expected), repository.swipeActions.value)
+    }
+
+    @Test
+    fun `double tap to bookmark is on until it is turned off`() {
+        val settings = MapSettings()
+        val repository = FeedAppearanceSettingsRepository(settings)
+        assertEquals(true, repository.isDoubleTapToBookmarkEnabled.value)
+
+        repository.setDoubleTapToBookmarkEnabled(false)
+
+        assertEquals(false, repository.isDoubleTapToBookmarkEnabled.value)
+        assertEquals(false, FeedAppearanceSettingsRepository(settings).isDoubleTapToBookmarkEnabled.value)
     }
 
     @Test

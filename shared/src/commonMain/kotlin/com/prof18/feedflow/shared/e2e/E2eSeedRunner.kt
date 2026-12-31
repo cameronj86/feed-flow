@@ -190,6 +190,7 @@ class E2eSeedRunner internal constructor(
         feedAppearanceSettingsRepository.setHideDate(false)
         feedAppearanceSettingsRepository.setSwipeAction(SwipeDirection.LEFT, SwipeActionType.NONE)
         feedAppearanceSettingsRepository.setSwipeAction(SwipeDirection.RIGHT, SwipeActionType.NONE)
+        feedAppearanceSettingsRepository.setDoubleTapToBookmarkEnabled(false)
         feedAppearanceSettingsRepository.setFeedLayout(FeedLayout.LIST)
         feedAppearanceSettingsRepository.setHideUnreadDot(false)
         feedAppearanceSettingsRepository.setHideUnreadCount(false)
@@ -646,6 +647,7 @@ class E2eSeedRunner internal constructor(
             SwipeDirection.RIGHT,
             SwipeActionType.TOGGLE_BOOKMARK_STATUS,
         )
+        feedAppearanceSettingsRepository.setDoubleTapToBookmarkEnabled(true)
     }
 
     private fun applySwipeLeftOnlySettings() {

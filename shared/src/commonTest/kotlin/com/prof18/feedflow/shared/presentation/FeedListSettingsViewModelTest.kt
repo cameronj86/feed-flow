@@ -11,8 +11,10 @@ import com.prof18.feedflow.core.model.SwipeDirection
 import com.prof18.feedflow.core.model.TimeFormat
 import com.prof18.feedflow.core.model.plus
 import com.prof18.feedflow.database.DatabaseHelper
+import com.prof18.feedflow.shared.currentOS
 import com.prof18.feedflow.shared.data.FeedAppearanceSettingsRepository
 import com.prof18.feedflow.shared.domain.feed.FeedStateRepository
+import com.prof18.feedflow.shared.domain.model.CurrentOS
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.generators.FeedItemGenerator
 import kotlinx.coroutines.test.runTest
@@ -39,8 +41,13 @@ class FeedListSettingsViewModelTest : KoinTestBase() {
         assertEquals(TimeFormat.HOURS_24, initialState.timeFormat)
         assertEquals(FeedLayout.LIST, initialState.feedLayout)
         assertEquals(0, initialState.fontScale)
-        assertEquals(SwipeActionType.NONE, initialState.leftSwipeActionType)
-        assertEquals(SwipeActionType.NONE, initialState.rightSwipeActionType)
+        val defaultSwipeAction = if (currentOS == CurrentOS.Android) {
+            SwipeActionType.TOGGLE_READ_STATUS
+        } else {
+            SwipeActionType.NONE
+        }
+        assertEquals(defaultSwipeAction, initialState.leftSwipeActionType)
+        assertEquals(defaultSwipeAction, initialState.rightSwipeActionType)
         assertFalse(initialState.isRemoveTitleFromDescriptionEnabled)
         assertEquals(FeedOrder.NEWEST_FIRST, initialState.feedOrder)
     }
@@ -129,6 +136,15 @@ class FeedListSettingsViewModelTest : KoinTestBase() {
     fun `updateSwipeAction updates state for RIGHT direction`() = runTest {
         viewModel.updateSwipeAction(SwipeDirection.RIGHT, SwipeActionType.TOGGLE_BOOKMARK_STATUS)
         assertEquals(SwipeActionType.TOGGLE_BOOKMARK_STATUS, viewModel.state.value.rightSwipeActionType)
+    }
+
+    @Test
+    fun `updateDoubleTapToBookmarkEnabled updates the setting`() = runTest {
+        assertTrue(viewModel.isDoubleTapToBookmarkEnabled.value)
+
+        viewModel.updateDoubleTapToBookmarkEnabled(false)
+
+        assertFalse(viewModel.isDoubleTapToBookmarkEnabled.value)
     }
 
     @Test
