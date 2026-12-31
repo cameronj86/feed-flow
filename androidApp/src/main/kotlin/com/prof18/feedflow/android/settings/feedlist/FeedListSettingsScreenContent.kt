@@ -69,6 +69,8 @@ internal fun FeedListSettingsScreenContent(
     setHideUnreadDot: (Boolean) -> Unit,
     setHideFeedSource: (Boolean) -> Unit,
     onDescriptionLineLimitSelected: (DescriptionLineLimit) -> Unit,
+    isDoubleTapToBookmarkEnabled: Boolean,
+    setDoubleTapToBookmarkEnabled: (Boolean) -> Unit,
 ) {
     val strings = LocalFeedFlowStrings.current
 
@@ -340,6 +342,16 @@ internal fun FeedListSettingsScreenContent(
                 }
 
                 item {
+                    SettingSwitchItem(
+                        modifier = Modifier.testTag(SettingsE2eIds.FEED_LIST_DOUBLE_TAP),
+                        title = strings.settingsDoubleTapToBookmark,
+                        supportingText = strings.settingsDoubleTapToBookmarkDescription,
+                        isChecked = isDoubleTapToBookmarkEnabled,
+                        onCheckedChange = setDoubleTapToBookmarkEnabled,
+                    )
+                }
+
+                item {
                     Spacer(modifier = Modifier.height(paddingValues.calculateBottomPadding()))
                 }
             }
@@ -453,6 +465,8 @@ private fun FeedListSettingsScreenContentPreview() {
             setHideUnreadDot = {},
             setHideFeedSource = {},
             onDescriptionLineLimitSelected = {},
+            isDoubleTapToBookmarkEnabled = true,
+            setDoubleTapToBookmarkEnabled = {},
         )
     }
 }

@@ -30,6 +30,9 @@ class FeedListSettingsViewModel internal constructor(
 
     val feedFontSizeState: StateFlow<FeedFontSizes> = fontSizeRepository.feedFontSizeState
 
+    val isDoubleTapToBookmarkEnabled: StateFlow<Boolean> =
+        feedAppearanceSettingsRepository.isDoubleTapToBookmarkEnabled
+
     init {
         loadSettings()
     }
@@ -155,6 +158,10 @@ class FeedListSettingsViewModel internal constructor(
                 SwipeDirection.RIGHT -> it.copy(rightSwipeActionType = action)
             }
         }
+    }
+
+    fun updateDoubleTapToBookmarkEnabled(isEnabled: Boolean) {
+        feedAppearanceSettingsRepository.setDoubleTapToBookmarkEnabled(isEnabled)
     }
 
     fun updateRemoveTitleFromDescription(value: Boolean) {

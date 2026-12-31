@@ -134,6 +134,8 @@ class HomeViewModel internal constructor(
         settingsRepository.isSyncUploadRequired.value,
     )
     val swipeActions: StateFlow<SwipeActions> = feedAppearanceSettingsRepository.swipeActions
+    val isDoubleTapToBookmarkEnabled: StateFlow<Boolean> =
+        feedAppearanceSettingsRepository.isDoubleTapToBookmarkEnabled
     val feedLayout: StateFlow<FeedLayout> = feedAppearanceSettingsRepository.feedLayout
     val isGridLayoutEnabled: StateFlow<Boolean> = feedAppearanceSettingsRepository.gridLayoutEnabled
     val feedItemDisplaySettings: StateFlow<FeedItemDisplaySettings> = combine(
