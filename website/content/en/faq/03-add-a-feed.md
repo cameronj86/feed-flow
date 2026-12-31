@@ -3,7 +3,7 @@ title: "How do I add a feed?"
 weight: 30
 ---
 
-Tap **Add feed** and paste one of these:
+Tap **Add feed** (on Android, in the menu at the top right of the article list) and paste one of these:
 
 - the feed address (for example `https://example.com/feed`)
 - the website address: FeedFlow finds the feed when the site advertises one

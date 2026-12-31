@@ -9,10 +9,10 @@ appId: com.prof18.feedflow.debug
 - tapOn:
     id: e2e_open_app
 
-# Open the drawer and tap the add-options "+" button. The bottom sheet shows
+# Open the home menu and tap Add feed. The bottom sheet shows
 # Add feed, Feed suggestions, and Import feed destinations.
 - tapOn:
-    id: drawer_menu_button
+    id: home_more_menu_button
 - tapOn:
     id: feed_suggestions_add_options_button
 - assertVisible: "Add feed"
@@ -25,10 +25,10 @@ appId: com.prof18.feedflow.debug
     id: add_feed_url_input
 - back
 
-# Re-open the drawer add-options sheet and verify the Import feed entry takes
+# Re-open the add-options sheet and verify the Import feed entry takes
 # us to the OPML/CSV import/export screen.
 - tapOn:
-    id: drawer_menu_button
+    id: home_more_menu_button
 - tapOn:
     id: feed_suggestions_add_options_button
 - tapOn: "Import feed from OPML"

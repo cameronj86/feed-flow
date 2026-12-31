@@ -3,10 +3,10 @@ package com.prof18.feedflow.android.home
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.prof18.feedflow.android.ui.components.ConfirmationDialog
+import com.prof18.feedflow.android.ui.feedsuggestions.FeedSuggestionsE2eIds
+import com.prof18.feedflow.android.ui.icons.FeedSettings
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.core.model.FeedFilter
@@ -45,6 +47,7 @@ fun HomeAppBarDropdownMenu(
     isSyncUploadRequired: Boolean,
     onBackupClick: () -> Unit,
     onViewOptionsClick: () -> Unit,
+    onAddFeedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMarkAllReadDialog by remember(feedFilter) { mutableStateOf(false) }
@@ -168,12 +171,29 @@ fun HomeAppBarDropdownMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.Settings,
+                        imageVector = FeedSettings,
                         contentDescription = null,
                     )
                 },
             )
         }
+
+        DropdownMenuItem(
+            modifier = Modifier.testTag(FeedSuggestionsE2eIds.ADD_OPTIONS_BUTTON),
+            onClick = {
+                closeMenu()
+                onAddFeedClick()
+            },
+            text = {
+                Text(LocalFeedFlowStrings.current.addFeed)
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.AddCircleOutline,
+                    contentDescription = null,
+                )
+            },
+        )
 
         if (feedFilter !is FeedFilter.Bookmarks) {
             HorizontalDivider(

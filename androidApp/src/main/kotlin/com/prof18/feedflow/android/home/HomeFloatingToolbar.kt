@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +67,10 @@ fun HomeFloatingToolbar(
     onClearOldArticlesClicked: (FeedFilter) -> Unit,
     onRefreshClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onAddFeedClick: () -> Unit,
+    onFeedSuggestionsClick: () -> Unit,
+    onImportExportClick: () -> Unit,
     onEditFeedClick: (FeedSource) -> Unit,
     onBackupClick: () -> Unit,
     viewMenuState: HomeViewMenuState,
@@ -75,6 +81,8 @@ fun HomeFloatingToolbar(
     var showMenu by remember { mutableStateOf(false) }
     var showViewOptionsSheet by remember { mutableStateOf(false) }
     val viewOptionsSheetState = rememberModalBottomSheetState()
+    var showAddFeedOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    val addFeedOptionsSheetState = rememberModalBottomSheetState()
     val strings = LocalFeedFlowStrings.current
     val currentFeedFilter = displayState.currentFeedFilter
     val toolbarContainerColor = homeFloatingToolbarContainerColor()
@@ -172,6 +180,16 @@ fun HomeFloatingToolbar(
                     )
                 }
 
+                IconButton(
+                    modifier = Modifier.testTag(HomeToolbarE2eIds.SETTINGS_BUTTON),
+                    onClick = onSettingsClick,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = strings.settingsButton,
+                    )
+                }
+
                 Box {
                     IconButton(
                         modifier = Modifier.testTag(HomeToolbarE2eIds.MORE_MENU_BUTTON),
@@ -200,6 +218,7 @@ fun HomeFloatingToolbar(
                             onBackupClick()
                         },
                         onViewOptionsClick = { showViewOptionsSheet = true },
+                        onAddFeedClick = { showAddFeedOptionsSheet = true },
                     )
                 }
             }
@@ -213,6 +232,16 @@ fun HomeFloatingToolbar(
             onShowReadArticlesTimelineChange = onShowReadArticlesTimelineChange,
             onDismiss = { showViewOptionsSheet = false },
             sheetState = viewOptionsSheetState,
+        )
+    }
+
+    if (showAddFeedOptionsSheet) {
+        AddFeedOptionsBottomSheet(
+            sheetState = addFeedOptionsSheetState,
+            onAddFeedClick = onAddFeedClick,
+            onFeedSuggestionsClick = onFeedSuggestionsClick,
+            onImportExportClick = onImportExportClick,
+            onDismiss = { showAddFeedOptionsSheet = false },
         )
     }
 }

@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.prof18.feedflow.android.home.drawer.DrawerE2eIds
+import com.prof18.feedflow.android.ui.feedsuggestions.FeedSuggestionsE2eIds
 import com.prof18.feedflow.android.ui.theme.FeedFlowTheme
 import com.prof18.feedflow.android.ui.utils.ProvideFeedFlowStrings
 import com.prof18.feedflow.android.ui.utils.rememberFeedFlowStrings
@@ -24,6 +26,7 @@ import com.prof18.feedflow.shared.presentation.model.HomeDisplayState
 import com.prof18.feedflow.shared.presentation.model.HomeViewMenuState
 import com.prof18.feedflow.shared.presentation.model.NextFeedDisplayState
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,7 @@ class HomeFloatingToolbarTest {
 
     private var isDrawerOpen by mutableStateOf(true)
     private var isDrawerDocked by mutableStateOf(true)
+    private val clicks = mutableListOf<String>()
     private var unReadCount by mutableStateOf<Long?>(null)
 
     @Test
@@ -59,6 +63,27 @@ class HomeFloatingToolbarTest {
         compose.onNodeWithText("0").assertIsDisplayed()
     }
 
+    @Test
+    fun `settings opens straight from the toolbar`() {
+        setToolbar()
+
+        compose.onNodeWithTag(HomeToolbarE2eIds.SETTINGS_BUTTON).performClick()
+
+        assertEquals(listOf("settings"), clicks)
+    }
+
+    @Test
+    fun `add feed in the menu offers the ways to add feeds`() {
+        setToolbar()
+
+        compose.onNodeWithTag(HomeToolbarE2eIds.MORE_MENU_BUTTON).performClick()
+        compose.onNodeWithTag(FeedSuggestionsE2eIds.ADD_OPTIONS_BUTTON).performClick()
+        compose.onNodeWithText("Import feed from OPML").assertExists()
+        compose.onNodeWithTag(FeedSuggestionsE2eIds.ADD_OPTIONS_ITEM).performClick()
+
+        assertEquals(listOf("suggestions"), clicks)
+    }
+
     private fun setToolbar() {
         compose.setContent {
             FeedFlowTheme {
@@ -73,6 +98,10 @@ class HomeFloatingToolbarTest {
                         onClearOldArticlesClicked = {},
                         onRefreshClick = {},
                         onSearchClick = {},
+                        onSettingsClick = { clicks += "settings" },
+                        onAddFeedClick = { clicks += "add feed" },
+                        onFeedSuggestionsClick = { clicks += "suggestions" },
+                        onImportExportClick = { clicks += "import" },
                         onEditFeedClick = {},
                         onBackupClick = {},
                         viewMenuState = HomeViewMenuState(FeedOrder.NEWEST_FIRST, showReadArticlesTimeline = false),

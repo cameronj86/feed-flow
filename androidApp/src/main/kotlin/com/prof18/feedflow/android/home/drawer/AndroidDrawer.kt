@@ -1,13 +1,11 @@
 package com.prof18.feedflow.android.home.drawer
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,24 +14,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.prof18.feedflow.android.home.AddFeedOptionsBottomSheet
 import com.prof18.feedflow.android.ui.components.FeedSourceLogoImage
-import com.prof18.feedflow.android.ui.feedsuggestions.FeedSuggestionsE2eIds
 import com.prof18.feedflow.android.ui.home.FeedManagementActions
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
@@ -62,10 +52,7 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 import sh.calvin.reorderable.ReorderableColumn
 
-private val drawerActionsTopPadding = 8.dp
-private val drawerActionsBottomPadding = 16.dp
-private val drawerActionsListTopPadding = 80.dp
-private val drawerActionsFadeHeight = 110.dp
+private val drawerTopFadeHeight = 16.dp
 private const val UncategorizedCategoryKey = "uncategorized"
 
 @Composable
@@ -74,30 +61,13 @@ fun AndroidDrawer(
     expandedCategoryIds: ImmutableSet<String>,
     feedManagementActions: FeedManagementActions,
     onFeedFilterSelected: (FeedFilter) -> Unit,
-    onSettingsClick: () -> Unit,
     onReadingStatsClick: () -> Unit,
-    onAddFeedClick: () -> Unit,
-    onFeedSuggestionsClick: () -> Unit,
-    onImportExportClick: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val onFeedSourceClick: (FeedSource) -> Unit = { feedSource ->
         onFeedFilterSelected(FeedFilter.Source(feedSource))
     }
-    var showAddFeedOptionsSheet by rememberSaveable { mutableStateOf(false) }
-    val addFeedOptionsSheetState = rememberModalBottomSheetState()
-
-    if (showAddFeedOptionsSheet) {
-        AddFeedOptionsBottomSheet(
-            sheetState = addFeedOptionsSheetState,
-            onAddFeedClick = onAddFeedClick,
-            onFeedSuggestionsClick = onFeedSuggestionsClick,
-            onImportExportClick = onImportExportClick,
-            onDismiss = { showAddFeedOptionsSheet = false },
-        )
-    }
-
     val drawerBackgroundColor = MaterialTheme.colorScheme.background
     val pinnedFeedSourceItems = remember(displayState.navDrawerState.pinnedFeedSources) {
         displayState.navDrawerState.pinnedFeedSources
@@ -131,7 +101,7 @@ fun AndroidDrawer(
                 .fillMaxSize()
                 .padding(horizontal = Spacing.regular),
             contentPadding = PaddingValues(
-                top = drawerActionsListTopPadding + statusBarTopInset,
+                top = Spacing.regular + statusBarTopInset,
                 bottom = Spacing.regular + navBarBottomInset,
             ),
             verticalArrangement = Arrangement.Top,
@@ -253,20 +223,6 @@ fun AndroidDrawer(
             modifier = Modifier.align(Alignment.TopCenter),
             backgroundColor = drawerBackgroundColor,
             extraTopHeight = statusBarTopInset,
-        )
-
-        DrawerTopActions(
-            onSettingsClick = onSettingsClick,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(
-                    start = Spacing.regular,
-                    top = drawerActionsTopPadding,
-                    end = Spacing.regular,
-                    bottom = drawerActionsBottomPadding,
-                ),
-            onAddClick = { showAddFeedOptionsSheet = true },
         )
     }
 }
@@ -616,7 +572,7 @@ private fun DrawerTopFade(
     extraTopHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
-    val totalHeight = drawerActionsFadeHeight + extraTopHeight
+    val totalHeight = drawerTopFadeHeight + extraTopHeight
     val opaqueFraction = if (totalHeight.value > 0f) {
         (extraTopHeight.value / totalHeight.value).coerceIn(0f, 1f)
     } else {
@@ -705,61 +661,5 @@ private fun DrawerSectionTitle(title: String) {
             .padding(bottom = Spacing.regular),
         text = title,
         style = MaterialTheme.typography.labelLarge,
-    )
-}
-
-@Composable
-private fun DrawerTopActions(
-    onSettingsClick: () -> Unit,
-    onAddClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DrawerActionButton(
-            modifier = Modifier.testTag(DrawerE2eIds.SETTINGS_BUTTON),
-            onClick = onSettingsClick,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = LocalFeedFlowStrings.current.settingsButton,
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        DrawerActionButton(
-            modifier = Modifier.testTag(FeedSuggestionsE2eIds.ADD_OPTIONS_BUTTON),
-            onClick = onAddClick,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = LocalFeedFlowStrings.current.addFeed,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DrawerActionButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val containerColor = if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    FilledIconButton(
-        modifier = modifier,
-        onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        content = content,
     )
 }
