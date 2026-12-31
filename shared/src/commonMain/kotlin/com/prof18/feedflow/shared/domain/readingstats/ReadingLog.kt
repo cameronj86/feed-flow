@@ -168,12 +168,12 @@ class ReadingLog internal constructor(
     }
 
     /** For every page opened from the reader. */
-    fun addLink(article: ReaderModeData) {
+    fun addLink(article: ReaderModeData, link: String) {
         val now = clock.now().toEpochMilliseconds()
         save {
             insertEvent(
                 article = article,
-                type = LoggedEvent.LINK,
+                type = if (link.siteName() == HACKER_NEWS) LoggedEvent.HN_COMMENTS else LoggedEvent.LINK,
                 happenedAt = now,
                 progress = null,
                 category = databaseHelper.getFeedItemCategory(article.id.id),
@@ -285,6 +285,7 @@ class ReadingLog internal constructor(
 
         const val DAYS_IN_WEEK = 7
         const val MINUTE_MS = 60_000L
+        const val HACKER_NEWS = "news.ycombinator.com"
     }
 }
 

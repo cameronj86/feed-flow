@@ -9,6 +9,8 @@ internal class CombinedReadingLog(
     val finished: List<LoggedEvent>,
     /** Every link that was opened, whether or not the article was finished. */
     val links: ComparedEvents,
+    /** Every time Hacker News was opened from an article. These aren't in [links]. */
+    val hackerNews: ComparedEvents,
     /** Articles saved to Wallabag, each only once. */
     val saves: ComparedEvents,
 )
@@ -43,18 +45,21 @@ internal fun List<ReadingHistory>.combine(source: ReadingSource): CombinedReadin
         }
 
     fun isIncluded(entry: Entry<*>) = source == ReadingSource.ALL || entry.app == source
-    val links = events.filter { it.value.type == LoggedEvent.LINK }
+    fun opened(type: String) = events.filter { it.value.type == type }
         .distinctBy { Triple(it.app, it.key, it.value.happenedAt) }
+    val links = opened(LoggedEvent.LINK)
+    val hackerNews = opened(LoggedEvent.HN_COMMENTS)
     val saves = events.filter { it.value.type == LoggedEvent.SAVE }.distinctBy { it.app to it.key }
-    val countedSince = (links + saves).groupBy { it.app }
+    fun List<Entry<LoggedEvent>>.startByApp() = groupBy { it.app }
         .mapValues { (_, list) -> list.minOf { it.value.happenedAt } }
+    val countedSince = (links + saves).startByApp()
 
-    fun compare(entries: List<Entry<LoggedEvent>>): ComparedEvents {
+    fun compare(entries: List<Entry<LoggedEvent>>, since: Map<ReadingSource, Long>): ComparedEvents {
         val apps = entries.map { it.app }.toSet()
         return ComparedEvents(
             events = entries.filter(::isIncluded).map { it.value },
             finished = finished
-                .filter { isIncluded(it) && it.app in apps && it.value.happenedAt >= countedSince.getValue(it.app) }
+                .filter { isIncluded(it) && it.app in apps && it.value.happenedAt >= since.getValue(it.app) }
                 .map { it.value },
         )
     }
@@ -62,8 +67,10 @@ internal fun List<ReadingHistory>.combine(source: ReadingSource): CombinedReadin
     return CombinedReadingLog(
         sessions = sessions.filter(::isIncluded).map { it.value },
         finished = finished.filter(::isIncluded).map { it.value },
-        links = compare(links),
-        saves = compare(saves),
+        links = compare(links, countedSince),
+        // Counted later than links and saves, which Joey also compares, so it has its own start
+        hackerNews = compare(hackerNews, hackerNews.startByApp()),
+        saves = compare(saves, countedSince),
     )
 }
 

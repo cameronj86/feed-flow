@@ -282,7 +282,7 @@ internal fun ReaderModeScreen(
                             fontSize = fontSize,
                             openInBrowser = { url ->
                                 if (isValidUrl(url)) {
-                                    readingLog.addLink(readerModeState)
+                                    readingLog.addLink(readerModeState, url)
                                     browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
                                 }
                             },
@@ -298,13 +298,13 @@ internal fun ReaderModeScreen(
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
-                                    readingLog.addLink(readerModeState)
+                                    readingLog.addLink(readerModeState, archiveUrl)
                                     browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
                                 }
                             },
                             onCommentsClick = { commentsUrl ->
                                 if (isValidUrl(commentsUrl)) {
-                                    readingLog.addLink(readerModeState)
+                                    readingLog.addLink(readerModeState, commentsUrl)
                                     browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
                                 }
                             },
@@ -390,7 +390,7 @@ internal fun ReaderModeScreen(
                                 readerModeState = readerModeState,
                                 openInBrowser = { url ->
                                     if (isValidUrl(url)) {
-                                        readingLog.addLink(readerModeState)
+                                        readingLog.addLink(readerModeState, url)
                                         browserManager.openUrlWithFavoriteBrowser(url, context)
                                     }
                                 },
@@ -631,8 +631,8 @@ private fun ReaderContentUnavailable(modifier: Modifier = Modifier) {
 }
 
 /** Like reading, following links only counts in reader mode. */
-private fun ReadingLog.addLink(state: ReaderModeState) {
-    if (state is ReaderModeState.Success) addLink(state.readerModeData)
+private fun ReadingLog.addLink(state: ReaderModeState, link: String) {
+    if (state is ReaderModeState.Success) addLink(state.readerModeData, link)
 }
 
 @Composable

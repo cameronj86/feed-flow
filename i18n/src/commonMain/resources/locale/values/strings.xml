@@ -759,7 +759,9 @@
     <string name="reading_stats_categories_note">Articles read, by category</string>
     <string name="reading_stats_since">Counting since %s. Only reading in reader mode is counted.</string>
     <string name="reading_stats_links_opened">Links opened</string>
-    <string name="reading_stats_saved">Saved to Wallabag</string>
+    <string name="reading_stats_other_links">Other outgoing links</string>
+    <string name="reading_stats_hacker_news">Hacker News comments</string>
+    <string name="reading_stats_saved">Shared with Joey</string>
     <string name="reading_stats_speed">Reading speed</string>
     <string name="reading_stats_words_per_minute">words a minute</string>
     <string name="reading_stats_per_article">%s per article</string>
