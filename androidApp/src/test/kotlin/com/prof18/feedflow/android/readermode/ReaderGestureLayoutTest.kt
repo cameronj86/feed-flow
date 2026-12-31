@@ -70,6 +70,25 @@ class ReaderGestureLayoutTest {
     }
 
     @Test
+    fun `a graze during or right after a scroll does not turn the page`() {
+        gesture {
+            down(pointerId = 0, position = Offset(centerX, height * 0.7f))
+            repeat(5) { moveBy(pointerId = 0, delta = Offset(0f, -40f)) }
+            down(pointerId = 1, position = Offset(width * 0.8f, height * 0.5f))
+            up(pointerId = 1)
+            up(pointerId = 0)
+            advanceEventTime(100)
+            down(Offset(width * 0.8f, height * 0.5f))
+            up()
+        }
+        assertEquals(emptyList<ReaderTapZone>(), taps)
+
+        compose.onNodeWithTag("article").performTouchInput { advanceEventTime(300) }
+        tap(x = 0.8f, y = 0.5f)
+        assertEquals(listOf(ReaderTapZone.PAGE_DOWN), taps)
+    }
+
+    @Test
     fun `taps report their zone`() {
         tap(x = 0.2f, y = 0.5f)
         tap(x = 0.8f, y = 0.5f)

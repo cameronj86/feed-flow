@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
@@ -25,6 +26,7 @@ import com.prof18.feedflow.android.ui.home.FeedManagementActions
 import com.prof18.feedflow.android.ui.home.ShareBehavior
 import com.prof18.feedflow.android.ui.home.components.LoadingOperationDialog
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
+import com.prof18.feedflow.android.ui.utils.ignoreStrayTouches
 import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedItemUrlInfo
@@ -300,6 +302,7 @@ internal fun HomeScreen(
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     AdaptiveHomeView(
+        modifier = Modifier.ignoreStrayTouches(),
         snackbarHostState = snackbarHostState,
         onSettingsButtonClicked = onSettingsButtonClicked,
         onReadingStatsClick = onReadingStatsClick,

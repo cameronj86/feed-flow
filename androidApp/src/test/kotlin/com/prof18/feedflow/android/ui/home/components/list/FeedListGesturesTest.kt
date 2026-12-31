@@ -5,17 +5,20 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prof18.feedflow.android.ui.preview.feedItemsForPreview
 import com.prof18.feedflow.android.ui.theme.FeedFlowTheme
 import com.prof18.feedflow.android.ui.utils.ProvideFeedFlowStrings
+import com.prof18.feedflow.android.ui.utils.ignoreStrayTouches
 import com.prof18.feedflow.android.ui.utils.rememberFeedFlowStrings
 import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedFontSizes
@@ -133,6 +136,121 @@ class FeedListGesturesTest {
     }
 
     @Test
+    fun `a second finger does nothing while the first one scrolls`() {
+        setList()
+
+        touchList {
+            down(pointerId = 0, position = Offset(centerX, height * 0.8f))
+            repeat(5) { moveBy(pointerId = 0, delta = Offset(0f, -20.dp.toPx())) }
+            down(pointerId = 1, position = Offset(centerX, height * 0.2f))
+            advanceEventTime(50)
+            up(pointerId = 1)
+            repeat(5) { moveBy(pointerId = 0, delta = Offset(0f, -20.dp.toPx())) }
+            // Neither does one that tries to swipe or long-press
+            down(pointerId = 1, position = Offset(width * 0.2f, height * 0.4f))
+            repeat(5) { moveBy(pointerId = 1, delta = Offset(40.dp.toPx(), 0f)) }
+            up(pointerId = 1)
+            down(pointerId = 1, position = Offset(centerX, height * 0.2f))
+            advanceEventTime(1_000)
+            up(pointerId = 1)
+            up(pointerId = 0)
+        }
+
+        assertNothingHappened()
+        assertTrue(compose.runOnIdle { listState.canScrollBackward })
+    }
+
+    @Test
+    fun `a second finger that outlasts the scroll does not open an article`() {
+        setList()
+
+        touchList {
+            down(pointerId = 0, position = Offset(centerX, height * 0.8f))
+            repeat(5) { moveBy(pointerId = 0, delta = Offset(0f, -20.dp.toPx())) }
+            down(pointerId = 1, position = Offset(centerX, height * 0.2f))
+            up(pointerId = 0)
+            advanceEventTime(50)
+            up(pointerId = 1)
+        }
+
+        assertNothingHappened()
+    }
+
+    @Test
+    fun `a graze before the scrolling finger does not open an article`() {
+        setList()
+
+        touchList {
+            down(pointerId = 0, position = Offset(centerX, height * 0.2f))
+            down(pointerId = 1, position = Offset(centerX, height * 0.8f))
+            advanceEventTime(50)
+            up(pointerId = 0)
+            repeat(5) { moveBy(pointerId = 1, delta = Offset(0f, -40.dp.toPx())) }
+            up(pointerId = 1)
+        }
+
+        assertNothingHappened()
+        assertTrue(compose.runOnIdle { listState.canScrollBackward })
+    }
+
+    @Test
+    fun `a graze right after a scroll does not open an article but a later tap does`() {
+        setList()
+
+        touchList {
+            slowScroll()
+            advanceEventTime(100)
+            click(Offset(centerX, height * 0.3f))
+        }
+        assertNothingHappened()
+
+        touchList {
+            advanceEventTime(300)
+            click(Offset(centerX, height * 0.3f))
+        }
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    fun `a second scroll right after the first one still works`() {
+        setList()
+        touchList { slowScroll() }
+        val before = compose.runOnIdle { listState.firstVisibleItemIndex }
+
+        touchList {
+            slowScroll()
+            advanceEventTime(50)
+            slowScroll()
+        }
+
+        assertTrue(compose.runOnIdle { listState.firstVisibleItemIndex } > before)
+        assertNothingHappened()
+    }
+
+    private fun touchList(block: TouchInjectionScope.() -> Unit) {
+        compose.onNodeWithTag(LIST_TAG).performTouchInput(block)
+        compose.waitForIdle()
+    }
+
+    /** Stops before lifting the finger, so that no fling follows. */
+    private fun TouchInjectionScope.slowScroll() {
+        down(Offset(centerX, height * 0.8f))
+        repeat(10) { moveBy(Offset(0f, -20.dp.toPx())) }
+        advanceEventTime(200)
+        move()
+        up()
+    }
+
+    private fun assertNothingHappened() {
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(opened.isEmpty())
+        assertTrue(bookmarked.isEmpty())
+        assertTrue(read.isEmpty())
+        compose.onNodeWithText("Share").assertDoesNotExist()
+    }
+
+    @Test
     fun `grid cell width leaves room for the gaps`() {
         assertEquals(280.dp, gridCellWidth(gridWidth = 280.dp, minCellWidth = 280.dp))
         assertEquals(284.dp, gridCellWidth(gridWidth = 884.dp, minCellWidth = 280.dp))
@@ -159,7 +277,7 @@ class FeedListGesturesTest {
         compose.setContent {
             FeedFlowTheme {
                 ProvideFeedFlowStrings(rememberFeedFlowStrings()) {
-                    Box(Modifier.requiredSize(width = width, height = 700.dp)) {
+                    Box(Modifier.requiredSize(width = width, height = 700.dp).testTag(LIST_TAG).ignoreStrayTouches()) {
                         FeedList(
                             feedItems = items,
                             nextFeedState = NextFeedDisplayState.NextFeedDisplayDisabledState,
@@ -193,6 +311,7 @@ class FeedListGesturesTest {
 
     private companion object {
         const val ITEM_COUNT = 40
+        const val LIST_TAG = "list"
         const val DRAG_STEPS = 20
     }
 }
