@@ -166,10 +166,6 @@ internal fun ReaderModeScreen(
     val openAudioExternal: (String) -> Unit = { audioUrl ->
         audioPlayer.openExternal(context, audioUrlOpener, audioUrl, strings.audioOpenFailed)
     }
-    val logLink = {
-        // Like reading, it only counts in reader mode
-        if (readerModeState is ReaderModeState.Success) readingLog.addLink(readerModeState.readerModeData)
-    }
     val navigator = rememberWebViewNavigator()
     val fontScriptScope = rememberCoroutineScope()
     val fontScriptJob = remember { mutableStateOf<Job?>(null) }
@@ -285,7 +281,7 @@ internal fun ReaderModeScreen(
                             fontSize = fontSize,
                             openInBrowser = { url ->
                                 if (isValidUrl(url)) {
-                                    logLink()
+                                    readingLog.addLink(readerModeState)
                                     browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
                                 }
                             },
@@ -299,13 +295,13 @@ internal fun ReaderModeScreen(
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
-                                    logLink()
+                                    readingLog.addLink(readerModeState)
                                     browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
                                 }
                             },
                             onCommentsClick = { commentsUrl ->
                                 if (isValidUrl(commentsUrl)) {
-                                    logLink()
+                                    readingLog.addLink(readerModeState)
                                     browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
                                 }
                             },
@@ -391,7 +387,7 @@ internal fun ReaderModeScreen(
                                 readerModeState = readerModeState,
                                 openInBrowser = { url ->
                                     if (isValidUrl(url)) {
-                                        logLink()
+                                        readingLog.addLink(readerModeState)
                                         browserManager.openUrlWithFavoriteBrowser(url, context)
                                     }
                                 },
@@ -623,6 +619,11 @@ private fun ReaderContentUnavailable(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+/** Like reading, following links only counts in reader mode. */
+private fun ReadingLog.addLink(state: ReaderModeState) {
+    if (state is ReaderModeState.Success) addLink(state.readerModeData)
 }
 
 @Composable
