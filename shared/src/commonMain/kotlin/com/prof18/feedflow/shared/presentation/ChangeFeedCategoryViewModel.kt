@@ -8,7 +8,6 @@ import com.prof18.feedflow.core.model.CategoryNameValidationResult
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.FeedSourceCategory
 import com.prof18.feedflow.shared.domain.feed.FeedSourcesRepository
-import com.prof18.feedflow.shared.domain.feed.FeedStateRepository
 import com.prof18.feedflow.shared.domain.feedcategories.FeedCategoryRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -17,7 +16,6 @@ import kotlinx.coroutines.launch
 class ChangeFeedCategoryViewModel internal constructor(
     private val categoryRepository: FeedCategoryRepository,
     private val feedSourcesRepository: FeedSourcesRepository,
-    private val feedStateRepository: FeedStateRepository,
 ) : ViewModel() {
 
     val categoriesState = categoryRepository.categoriesState
@@ -77,16 +75,14 @@ class ChangeFeedCategoryViewModel internal constructor(
                 newFeedSource = updatedFeedSource,
                 originalFeedSource = currentFeedSource,
             )
-            feedStateRepository.getFeeds()
             categoryChangedMutableState.emit(Unit)
         }
     }
 
-    /** Creates a category from a picker that is about to move feeds into it, then refreshes the drawer. */
+    /** Creates a category from a picker that is about to move feeds into it. */
     fun createCategory(categoryName: CategoryName) {
         viewModelScope.launch {
             categoryRepository.createCategory(categoryName)
-            feedStateRepository.getFeeds()
         }
     }
 
@@ -99,7 +95,6 @@ class ChangeFeedCategoryViewModel internal constructor(
                     originalFeedSource = feedSource,
                 )
             }
-            feedStateRepository.getFeeds()
         }
     }
 }

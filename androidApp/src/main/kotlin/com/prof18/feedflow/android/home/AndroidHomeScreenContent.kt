@@ -125,7 +125,9 @@ fun AndroidHomeScreenContent(
     AcknowledgeRevealOnEmptyFeed(revealArticleId, isShowingEmptyFeed, onArticleRevealed)
     val switchLoadingPhase = rememberLoadingPhase(isLoading = displayState.isSwitchingFeed)
     ScrollToTopOnFeedSwitch(displayState.switchId, listState, gridState)
-    var isGridArrangement by remember { mutableStateOf(false) }
+    // Saved like the scroll positions: coming back to a scrolled grid must not read as being at the top of the
+    // unused list, which would reload the articles.
+    var isGridArrangement by rememberSaveable { mutableStateOf(false) }
     val markAllReadWithConfirmation = rememberMarkAllReadWithConfirmation(
         feedFilter = displayState.currentFeedFilter,
         onMarkAllRead = feedListActions.markAllRead,

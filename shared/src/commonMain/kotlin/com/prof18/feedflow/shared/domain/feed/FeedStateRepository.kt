@@ -7,6 +7,7 @@ import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedOrder
+import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.FeedUpdateStatus
 import com.prof18.feedflow.core.model.FinishedFeedUpdateStatus
 import com.prof18.feedflow.core.model.NoFeedSourcesStatus
@@ -177,6 +178,39 @@ internal class FeedStateRepository(
         } else {
             reloadFeeds(keepListIfAwayFromTop = true)
         }
+    }
+
+    /**
+     * Shows a feed edit without moving the list: the loaded articles of the feed are updated where they are.
+     * A reload would start again from the first page without the articles already read. [previous] is the feed
+     * before the edit. When the edit changes whether its articles belong in the current list, that part waits
+     * for the return to the top, like a refresh.
+     */
+    suspend fun onFeedSourceEdited(previous: FeedSource) {
+        val current = databaseHelper.getFeedSource(previous.id) ?: return
+        val hidesImages = current.isHideImagesEnabled ||
+            feedAppearanceSettingsRepository.getFeedItemMappingSettings().hideImages
+        val imageUrls = if (hidesImages) emptyMap() else databaseHelper.getFeedItemImageUrls(current.id)
+        updateFeedState(incrementListVersion = false) { currentItems ->
+            currentItems.map { item ->
+                if (item.feedSource.id == current.id) {
+                    item.copy(feedSource = current, imageUrl = imageUrls[item.id])
+                } else {
+                    item
+                }
+            }.toImmutableList()
+        }
+        val feedFilter = currentFeedFilter.value
+        if (feedFilter.includes(previous) != feedFilter.includes(current)) {
+            publishFetchedFeeds()
+        }
+    }
+
+    private fun FeedFilter.includes(feedSource: FeedSource): Boolean = when (this) {
+        FeedFilter.Timeline -> !feedSource.isHiddenFromTimeline
+        is FeedFilter.Category -> feedSource.category?.id == feedCategory.id
+        FeedFilter.Uncategorized -> feedSource.category == null
+        is FeedFilter.Source, FeedFilter.Read, FeedFilter.Bookmarks -> true
     }
 
     // An empty list has no scroll position to keep. The empty view replaces the list without

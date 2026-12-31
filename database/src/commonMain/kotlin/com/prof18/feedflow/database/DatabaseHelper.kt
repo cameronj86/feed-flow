@@ -412,6 +412,12 @@ class DatabaseHelper(
         dbRef.feedItemQueries.countFeedItems().executeAsOne() > 0
     }
 
+    suspend fun getFeedItemImageUrls(feedSourceId: String): Map<String, String?> = withContext(backgroundDispatcher) {
+        dbRef.feedItemQueries.selectFeedItemImageUrls(feedSourceId)
+            .executeAsList()
+            .associate { it.url_hash to it.image_url }
+    }
+
     suspend fun getFeedItemContent(urlHash: String): String? = withContext(backgroundDispatcher) {
         dbRef.feedItemQueries.selectFeedItemContent(urlHash).executeAsOneOrNull()?.content
     }

@@ -1,6 +1,7 @@
 package com.prof18.feedflow.android.home
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class AndroidFeedSwitchTest {
@@ -51,6 +53,8 @@ class AndroidFeedSwitchTest {
     private var displayState by mutableStateOf(displayState(switchId = 0, articlesOf = "First"))
     private var isHomeVisible by mutableStateOf(true)
     private val listState = LazyListState()
+    private val gridState = LazyStaggeredGridState()
+    private val awayFromTopReports = mutableListOf<Boolean>()
 
     @Test
     fun `a selected feed shows neither the empty message nor an early spinner while it loads`() {
@@ -104,6 +108,24 @@ class AndroidFeedSwitchTest {
         assertEquals(0, listState.firstVisibleItemIndex)
     }
 
+    @Test
+    @Config(qualifiers = "w1200dp-h800dp")
+    fun `coming back to a scrolled grid does not report a return to the top`() {
+        displayState = displayState.copy(feedLayout = FeedLayout.GRID, isGridLayoutEnabled = true)
+        setContent()
+        compose.runOnIdle { runBlocking { gridState.scrollToItem(20) } }
+        compose.waitForIdle()
+        assertEquals(true, awayFromTopReports.last())
+
+        isHomeVisible = false
+        compose.waitForIdle()
+        awayFromTopReports.clear()
+        isHomeVisible = true
+        compose.waitForIdle()
+
+        assertEquals(listOf(true), awayFromTopReports.distinct())
+    }
+
     private fun emptyMessage() = compose.onNodeWithText(EnFeedFlowStrings.emptyFeedMessage)
 
     private fun spinner() = compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
@@ -121,6 +143,7 @@ class AndroidFeedSwitchTest {
                                 feedManagementActions = feedManagementActions,
                                 shareBehavior = ShareBehavior({}, "", ""),
                                 listState = listState,
+                                gridState = gridState,
                                 snackbarHostState = SnackbarHostState(),
                                 onSearchClick = {},
                                 viewMenuState = HomeViewMenuState(
@@ -206,6 +229,7 @@ class AndroidFeedSwitchTest {
         updateReadStatus = { _, _ -> },
         markAllAboveAsRead = {},
         markAllBelowAsRead = {},
+        onScrolledAwayFromTopChanged = { awayFromTopReports += it },
     )
 
     private val feedManagementActions = FeedManagementActions(

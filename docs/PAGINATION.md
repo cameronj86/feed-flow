@@ -21,6 +21,13 @@ when showing read articles is off. Auto-hide ("Hide right away") becomes
 effective again when mark-as-read-on-scroll is disabled and showing read
 articles is off; showing read articles always keeps them in the list.
 
+Editing a feed (settings, name, category) doesn't reload either:
+`FeedStateRepository.onFeedSourceEdited` updates the loaded articles where they are.
+Rows are placed by index, so a reload would drop the articles already read above the
+scroll position and move the list by that many rows. When the edit changes whether the
+feed belongs in the current list (hidden from the timeline, moved to another category),
+a scrolled list takes that change on the return to the top, like a refresh.
+
 ## The cursor is a pair
 
 `pub_date` is not unique, so it can't identify a row alone. The `ORDER BY` breaks ties

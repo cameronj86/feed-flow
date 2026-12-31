@@ -298,7 +298,7 @@ class FeedSourceListViewModel internal constructor(
     fun updateFeedName(feedSource: FeedSource, newName: String) {
         viewModelScope.launch {
             feedSourcesRepository.updateFeedSourceName(feedSource.id, newName)
-            feedStateRepository.getFeeds()
+            feedStateRepository.onFeedSourceEdited(previous = feedSource)
         }
     }
 
