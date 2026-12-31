@@ -120,7 +120,9 @@ class ReadingStatsScreenContentTest {
 
     @Test
     fun unreadFeedsStartShortAndOpenOnTap() {
-        val feeds = List(7) { index -> UnreadFeed(feedSourcesForPreview.first().copy(title = "Feed $index"), 9 - index) }
+        val feeds = List(7) { index ->
+            UnreadFeed(feedSourcesForPreview.first().copy(title = "Feed $index"), articles = 9 - index)
+        }
         setContent(previewReadingStatsReport, unreadFeeds = feeds.toImmutableList())
 
         compose.onNodeWithText("Feed 6").assertDoesNotExist()
