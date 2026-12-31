@@ -1,16 +1,19 @@
 package com.prof18.feedflow.shared.domain.readingstats
 
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
 import com.prof18.feedflow.readinglog.db.Reading_session
-import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.presentation.ReadingStatsViewModel
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.TestDispatcherProvider.testDispatcher
+import com.prof18.feedflow.shared.test.generators.FeedItemGenerator
+import com.prof18.feedflow.shared.test.generators.FeedSourceGenerator
 import com.prof18.feedflow.shared.test.testLogger
+import com.prof18.feedflow.shared.test.toParsedFeedSource
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -32,25 +35,24 @@ class ReadingLogTest : KoinTestBase() {
 
     private val databaseHelper: DatabaseHelper by inject()
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { ReadingLogDB.Schema.create(it) }
-    private val settingsRepository: SettingsRepository by inject()
     private val folder = FakeSharedReadingFolder()
     private val timeSource = TestTimeSource()
     private var now: Instant = at("2026-12-30T12:00")
 
-    private val readingLog by lazy {
-        ReadingLog(
-            driver = driver,
-            dispatcher = testDispatcher,
-            databaseHelper = databaseHelper,
-            sharedLogs = SharedReadingLogs(folder, testLogger),
-            clock = object : Clock {
-                override fun now() = this@ReadingLogTest.now
-            },
-            logger = testLogger,
-            timeSource = timeSource,
-            timeZone = { TimeZone.of(ZONE) },
-        )
-    }
+    private val readingLog by lazy { createLog(driver, folder) }
+
+    private fun createLog(driver: SqlDriver, folder: SharedReadingFolder) = ReadingLog(
+        driver = driver,
+        dispatcher = testDispatcher,
+        databaseHelper = databaseHelper,
+        sharedLogs = SharedReadingLogs(folder, testLogger),
+        clock = object : Clock {
+            override fun now() = this@ReadingLogTest.now
+        },
+        logger = testLogger,
+        timeSource = timeSource,
+        timeZone = { TimeZone.of(ZONE) },
+    )
 
     @Test
     fun `a read article is logged with its details`() = runTest(testDispatcher) {
@@ -211,14 +213,17 @@ class ReadingLogTest : KoinTestBase() {
     }
 
     @Test
-    fun `the toggle switches between Joey, FeedFlow and both, and is remembered`() = runTest(testDispatcher) {
+    fun `the toggle switches between the apps, and starts over with FeedFlow`() = runTest(testDispatcher) {
         read(article("a", words = 100), minutes = 1)
         folder.files["joey-reading-history.json"] = JOEY_HISTORY
         folder.choose("Sync/db")
         val viewModel = viewModel()
 
         viewModel.refresh()
-        assertEquals(ReadingSource.ALL, viewModel.stats.value?.source)
+        assertEquals(ReadingSource.FEEDFLOW, viewModel.stats.value?.source)
+        assertEquals(1 to 1, viewModel.stats.value?.report?.let { it.articles to it.minutes })
+
+        viewModel.selectSource(ReadingSource.ALL)
         assertEquals(listOf("joey-reading-history.json"), viewModel.stats.value?.sharedStatus?.files)
         assertEquals(2 to 4, viewModel.stats.value?.report?.let { it.articles to it.minutes })
         assertEquals(
@@ -228,15 +233,35 @@ class ReadingLogTest : KoinTestBase() {
 
         viewModel.selectSource(ReadingSource.JOEY)
         assertEquals(1 to 3, viewModel.stats.value?.report?.let { it.articles to it.minutes })
-        viewModel.selectSource(ReadingSource.FEEDFLOW)
-        assertEquals(1 to 1, viewModel.stats.value?.report?.let { it.articles to it.minutes })
+        viewModel.selectPeriod(StatsPeriod.YEAR)
 
-        val laterViewModel = viewModel()
-        laterViewModel.refresh()
-        assertEquals(ReadingSource.FEEDFLOW, laterViewModel.stats.value?.source)
+        viewModel.reset()
+        viewModel.refresh()
+        assertEquals(ReadingSource.FEEDFLOW, viewModel.stats.value?.source)
+        assertEquals(StatsPeriod.WEEK, viewModel.stats.value?.report?.period)
 
         viewModel.stopSharing()
         assertNull(viewModel.stats.value?.sharedStatus)
+    }
+
+    @Test
+    fun `a new installation counts what an earlier one left in the folder`() = runTest(testDispatcher) {
+        folder.choose("Sync/db")
+        read(article("a", words = 100), minutes = 1)
+        read(article("b", words = 1_000), minutes = 2, viewport = ReadingViewport(0.0, 0.5))
+        val before = report(StatsPeriod.WEEK)
+
+        val newFolder = FakeSharedReadingFolder()
+        newFolder.files["feedflow-tablet-old123.json"] = folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)
+        newFolder.choose("Sync/db")
+        val newLog = createLog(
+            driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { ReadingLogDB.Schema.create(it) },
+            folder = newFolder,
+        )
+
+        val after = newLog.getStats(ReadingSource.FEEDFLOW, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertEquals(before, after.report)
+        assertEquals(1 to 3, after.report.let { it.articles to it.minutes })
     }
 
     @Test
@@ -250,8 +275,75 @@ class ReadingLogTest : KoinTestBase() {
         assertEquals(SharedReadingStatus("Sync/db", isAvailable = false), stats.sharedStatus)
     }
 
+    @Test
+    fun `links, saves and reading speed are reported for the period`() = runTest(testDispatcher) {
+        insertFeed("feed", items = listOf("b"))
+        now = at("2026-11-30T12:00")
+        readingLog.addLink(article("a", words = 100), link = "https://example.org")
+        now = at("2026-12-30T12:00")
+        folder.choose("Sync/db")
+        val article = article("b", words = 400)
+        readingLog.addLink(article, link = "https://example.org/news.ycombinator.com")
+        readingLog.addLink(article, link = "https://news.ycombinator.com/item?id=1")
+        readingLog.addSave(article.id)
+        read(article, minutes = 2)
+        read(article("c", words = 500), minutes = 1)
+
+        val month = report(StatsPeriod.MONTH)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.links)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.saves)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.hackerNews)
+        assertEquals(300, month.wordsPerMinute)
+        assertEquals(ComparedCount(count = 2, articles = 2), report(StatsPeriod.YEAR).links)
+        assertNull(report(StatsPeriod.MONTH, offset = -1).wordsPerMinute)
+
+        val events = ReadingHistory.fromJson(folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)).events
+        assertEquals(listOf("LINK", "LINK", "HN_COMMENTS", "SAVE", "READ", "READ"), events.map { it.type })
+        assertEquals("https://www.example.com/b", events[3].url)
+        assertEquals("Title of feed", events[3].feed)
+    }
+
+    @Test
+    fun `feeds are unread until something of them was read, saved or followed`() = runTest(testDispatcher) {
+        insertFeed("read", items = listOf("1"))
+        insertFeed("read and renamed", items = listOf("2"))
+        insertFeed("saved", items = listOf("3"))
+        insertFeed("deleted article", items = listOf("4"))
+        insertFeed("few", items = listOf("5"))
+        insertFeed("many", items = listOf("6", "7"))
+        insertFeed("no articles", items = emptyList())
+
+        read(article("1", words = 100), minutes = 1)
+        read(article("2", words = 100).copy(siteName = "Old title"), minutes = 1)
+        readingLog.addSave(FeedItemId("3"))
+        read(article("gone", words = 100).copy(siteName = "Title of deleted article"), minutes = 1)
+
+        val stats = readingLog.getStats(ReadingSource.ALL, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertEquals(listOf("many" to 2, "few" to 1), stats.unreadFeeds.map { it.feed.id to it.articles })
+
+        folder.choose("Sync/db")
+        val joey = readingLog.getStats(ReadingSource.JOEY, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertTrue(joey.unreadFeeds.isEmpty())
+    }
+
+    private suspend fun insertFeed(id: String, items: List<String>) {
+        val feed = FeedSourceGenerator.feedSource(
+            id = id,
+            title = "Title of $id",
+            url = "https://example.com/$id.xml",
+            category = null,
+        )
+        databaseHelper.insertFeedSource(listOf(feed.toParsedFeedSource()))
+        databaseHelper.insertFeedItems(
+            items.map { item ->
+                FeedItemGenerator.feedItem(id = item, url = "https://www.example.com/$item", feedSource = feed)
+            },
+            lastSyncTimestamp = 0,
+        )
+    }
+
     private fun viewModel() =
-        ReadingStatsViewModel(readingLog, folder, settingsRepository, firstDayOfWeek = { 1 })
+        ReadingStatsViewModel(readingLog, folder, firstDayOfWeek = { 1 })
 
     private fun read(article: ReaderModeData, minutes: Int, viewport: ReadingViewport = WHOLE) {
         val session = readingLog.startSession(article, viewport)

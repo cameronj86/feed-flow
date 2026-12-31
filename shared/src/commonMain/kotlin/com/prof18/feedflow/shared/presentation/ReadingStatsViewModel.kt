@@ -3,7 +3,6 @@ package com.prof18.feedflow.shared.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.domain.readingstats.ReadingSource
 import com.prof18.feedflow.shared.domain.readingstats.ReadingStats
@@ -18,7 +17,6 @@ import kotlinx.coroutines.launch
 class ReadingStatsViewModel internal constructor(
     private val readingLog: ReadingLog,
     private val folder: SharedReadingFolder,
-    private val settingsRepository: SettingsRepository,
     /** 1 for Monday to 7 for Sunday. */
     private val firstDayOfWeek: () -> Int,
 ) : ViewModel() {
@@ -26,15 +24,24 @@ class ReadingStatsViewModel internal constructor(
     private val mutableStats = MutableStateFlow<ReadingStats?>(null)
     val stats = mutableStats.asStateFlow()
 
+    private var source = ReadingSource.FEEDFLOW
     private var period = StatsPeriod.WEEK
     private var offset = 0
     private var loadJob: Job? = null
 
+    /** The view model outlives the page, which starts over with this week in this app whenever it is opened. */
+    fun reset() {
+        loadJob?.cancel()
+        mutableStats.value = null
+        source = ReadingSource.FEEDFLOW
+        period = StatsPeriod.WEEK
+        offset = 0
+    }
+
     fun refresh() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            mutableStats.value =
-                readingLog.getStats(settingsRepository.getReadingStatsSource(), period, offset, firstDayOfWeek())
+            mutableStats.value = readingLog.getStats(source, period, offset, firstDayOfWeek())
         }
     }
 
@@ -44,8 +51,8 @@ class ReadingStatsViewModel internal constructor(
         refresh()
     }
 
-    fun selectSource(source: ReadingSource) {
-        settingsRepository.setReadingStatsSource(source)
+    fun selectSource(newSource: ReadingSource) {
+        source = newSource
         // The other history can be shorter, which would leave this one at a period before it started
         offset = 0
         refresh()

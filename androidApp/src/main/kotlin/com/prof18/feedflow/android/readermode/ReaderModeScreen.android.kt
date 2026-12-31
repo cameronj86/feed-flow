@@ -102,6 +102,7 @@ import com.prof18.feedflow.shared.domain.readerFontFamilyJs
 import com.prof18.feedflow.shared.domain.readerFontSizeJs
 import com.prof18.feedflow.shared.domain.readerLineHeightJs
 import com.prof18.feedflow.shared.domain.readerTitleFontSizeJs
+import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.presentation.ReaderModeViewModel
 import com.prof18.feedflow.shared.presentation.ReaderVerificationState
 import com.prof18.feedflow.shared.utils.getArchiveISUrl
@@ -155,6 +156,7 @@ internal fun ReaderModeScreen(
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
     val articleReportState by readerModeViewModel.articleReportState.collectAsStateWithLifecycle()
     val browserManager = koinInject<BrowserManager>()
+    val readingLog = koinInject<ReadingLog>()
     val audioPlayer = koinInject<AndroidAudioPlayer>()
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
 
@@ -278,6 +280,7 @@ internal fun ReaderModeScreen(
                             fontSize = fontSize,
                             openInBrowser = { url ->
                                 if (isValidUrl(url)) {
+                                    readingLog.addLink(readerModeState, url)
                                     browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
                                 }
                             },
@@ -290,11 +293,13 @@ internal fun ReaderModeScreen(
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
+                                    readingLog.addLink(readerModeState, archiveUrl)
                                     browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
                                 }
                             },
                             onCommentsClick = { commentsUrl ->
                                 if (isValidUrl(commentsUrl)) {
+                                    readingLog.addLink(readerModeState, commentsUrl)
                                     browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
                                 }
                             },
@@ -380,6 +385,7 @@ internal fun ReaderModeScreen(
                                 readerModeState = readerModeState,
                                 openInBrowser = { url ->
                                     if (isValidUrl(url)) {
+                                        readingLog.addLink(readerModeState, url)
                                         browserManager.openUrlWithFavoriteBrowser(url, context)
                                     }
                                 },
@@ -599,6 +605,11 @@ private fun ReaderContentUnavailable(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+/** Like reading, following links only counts in reader mode. */
+private fun ReadingLog.addLink(state: ReaderModeState, link: String) {
+    if (state is ReaderModeState.Success) addLink(state.readerModeData, link)
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.prof18.feedflow.android.readingstats
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,10 +45,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.prof18.feedflow.android.ui.preview.PreviewPhone
 import com.prof18.feedflow.android.ui.preview.PreviewTablet
+import com.prof18.feedflow.android.ui.preview.feedSourcesForPreview
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.android.ui.utils.PreviewHelper
+import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.i18n.FeedFlowStrings
+import com.prof18.feedflow.shared.domain.readingstats.ComparedCount
 import com.prof18.feedflow.shared.domain.readingstats.LongestArticle
 import com.prof18.feedflow.shared.domain.readingstats.ReadingCount
 import com.prof18.feedflow.shared.domain.readingstats.ReadingDay
@@ -54,6 +60,7 @@ import com.prof18.feedflow.shared.domain.readingstats.ReadingStats
 import com.prof18.feedflow.shared.domain.readingstats.ReadingStatsReport
 import com.prof18.feedflow.shared.domain.readingstats.SharedReadingStatus
 import com.prof18.feedflow.shared.domain.readingstats.StatsPeriod
+import com.prof18.feedflow.shared.domain.readingstats.UnreadFeed
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -75,6 +82,7 @@ internal fun ReadingStatsScreenContent(
     onSourceSelected: (ReadingSource) -> Unit,
     onChooseFolderClick: () -> Unit,
     onStopSharingClick: () -> Unit,
+    onFeedClick: (FeedSource) -> Unit,
 ) {
     val strings = LocalFeedFlowStrings.current
     Scaffold(
@@ -122,7 +130,7 @@ internal fun ReadingStatsScreenContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    ReadingStatsSections(report, isWide)
+                    ReadingStatsSections(stats, isWide, onFeedClick)
                 }
                 HorizontalDivider()
                 SharedReadingSection(stats.sharedStatus, onChooseFolderClick, onStopSharingClick)
@@ -183,8 +191,9 @@ private fun PeriodSelector(
 
 @Suppress("MultipleEmitters")
 @Composable
-private fun ReadingStatsSections(report: ReadingStatsReport, isWide: Boolean) {
+private fun ReadingStatsSections(stats: ReadingStats, isWide: Boolean, onFeedClick: (FeedSource) -> Unit) {
     val strings = LocalFeedFlowStrings.current
+    val report = stats.report
     Amount(report)
     SideBySide(
         isWide = isWide,
@@ -201,6 +210,12 @@ private fun ReadingStatsSections(report: ReadingStatsReport, isWide: Boolean) {
             first = { Longest(longest) },
             second = { MostInADay(report) },
         )
+        HorizontalDivider()
+    }
+    Habits(report, stats.source, isWide)
+    HorizontalDivider()
+    if (stats.unreadFeeds.isNotEmpty()) {
+        UnreadFeeds(stats.unreadFeeds, onFeedClick)
         HorizontalDivider()
     }
     if (report.sites.isNotEmpty() || report.categories.isNotEmpty()) {
@@ -368,6 +383,88 @@ private fun ColumnScope.MostInADay(report: ReadingStatsReport) {
     Note(strings.duration(day.minutes))
 }
 
+/** What is done with articles, and how fast they are read. */
+@Composable
+private fun Habits(report: ReadingStatsReport, source: ReadingSource, isWide: Boolean) {
+    val strings = LocalFeedFlowStrings.current
+    val habits = buildList {
+        // Only FeedFlow counts the first two, so in Joey there is nothing for the links to be other than
+        val isJoey = source == ReadingSource.JOEY
+        if (!isJoey) {
+            add(Habit(strings.readingStatsSaved, report.saves.count, strings.perArticle(report.saves)))
+            add(Habit(strings.readingStatsHackerNews, report.hackerNews.count, strings.perArticle(report.hackerNews)))
+        }
+        val links = if (isJoey) strings.readingStatsLinksOpened else strings.readingStatsOtherLinks
+        add(Habit(links, report.links.count, strings.perArticle(report.links)))
+        report.wordsPerMinute?.let { add(Habit(strings.readingStatsSpeed, it, strings.readingStatsWordsPerMinute)) }
+    }
+    val columns = if (isWide) habits.size else 2
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        habits.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.regular)) {
+                row.forEach { habit ->
+                    Column(Modifier.weight(1f)) {
+                        Note(habit.name)
+                        Text(number(habit.count), style = MaterialTheme.typography.headlineMedium)
+                        habit.note?.let { Note(it) }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+private class Habit(val name: String, val count: Int, val note: String?)
+
+/** The way around that has no numbers below one: "1 for every 10 articles", but "2.5 per article". */
+private fun FeedFlowStrings.perArticle(compared: ComparedCount): String? {
+    if (compared.count == 0 || compared.articles == 0) return null
+    val articlesPerCount = rate(compared.articles, compared.count)
+    // Also what is only rounded to one
+    return if (compared.count >= compared.articles || articlesPerCount == number(1)) {
+        readingStatsPerArticle(rate(compared.count, compared.articles))
+    } else {
+        readingStatsOnePerArticles(articlesPerCount)
+    }
+}
+
+private fun rate(first: Int, second: Int): String =
+    NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(first / second.toDouble())
+
+/** Whether to keep a feed is up to the reader, so a tap leads to where it can be deleted. */
+@Composable
+private fun UnreadFeeds(feeds: ImmutableList<UnreadFeed>, onFeedClick: (FeedSource) -> Unit) {
+    val strings = LocalFeedFlowStrings.current
+    var showAll by remember(feeds) { mutableStateOf(false) }
+    Column(Modifier.testTag(ReadingStatsE2eIds.UNREAD_FEEDS)) {
+        SectionTitle(strings.readingStatsUnreadFeeds)
+        Note(strings.readingStatsUnreadFeedsNote)
+        feeds.take(if (showAll) feeds.size else UNREAD_FEEDS).forEach { unread ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onFeedClick(unread.feed) }
+                    .padding(vertical = 12.dp),
+            ) {
+                Text(
+                    text = unread.feed.title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(strings.articles(unread.articles), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!showAll && feeds.size > UNREAD_FEEDS) {
+            TextButton(onClick = { showAll = true }) {
+                Text(strings.readingStatsUnreadFeedsAll(number(feeds.size)))
+            }
+        }
+    }
+}
+
 @Suppress("UnusedReceiverParameter")
 @Composable
 private fun ColumnScope.Sites(sites: ImmutableList<ReadingCount>) {
@@ -473,6 +570,7 @@ private fun LocalDate.format(pattern: String): String =
     format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 
 private const val WORDS_PER_BOOK = 90_000
+private const val UNREAD_FEEDS = 5
 
 @PreviewPhone
 @PreviewTablet
@@ -489,6 +587,7 @@ private fun ReadingStatsScreenPreview() {
                 onSourceSelected = {},
                 onChooseFolderClick = {},
                 onStopSharingClick = {},
+                onFeedClick = {},
             )
         }
     }
@@ -503,6 +602,9 @@ internal val previewReadingStats: ReadingStats
             isAvailable = true,
             files = listOf("feedflow-phone-1a2b3c.json", "joey-tablet.json"),
         ),
+        unreadFeeds = feedSourcesForPreview.mapIndexed { index, feed ->
+            UnreadFeed(feed, articles = 120 - 30 * index)
+        }.toImmutableList(),
     )
 
 @Suppress("MagicNumber")
@@ -542,5 +644,9 @@ internal val previewReadingStatsReport: ReadingStatsReport = run {
             ReadingCount("Science", 80),
             ReadingCount("Long reads", 41),
         ),
+        links = ComparedCount(count = 870, articles = 348),
+        hackerNews = ComparedCount(count = 116, articles = 348),
+        saves = ComparedCount(count = 35, articles = 348),
+        wordsPerMinute = 144,
     )
 }

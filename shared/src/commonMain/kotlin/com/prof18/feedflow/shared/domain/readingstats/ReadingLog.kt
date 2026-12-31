@@ -2,12 +2,17 @@ package com.prof18.feedflow.shared.domain.readingstats
 
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
+import com.prof18.feedflow.core.model.FeedItemId
+import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.Article_event
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
 import com.prof18.feedflow.readinglog.db.Reading_session
 import io.ktor.http.parseUrl
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +55,7 @@ class ReadingLog internal constructor(
         startedAt = clock.now().toEpochMilliseconds(),
         start = timeSource.markNow(),
         viewport = viewport,
-        save = ::save,
+        save = { session -> save { write(session) } },
     )
 
     /** @param source only makes a difference with a shared folder */
@@ -63,15 +68,39 @@ class ReadingLog internal constructor(
     ): ReadingStats = withContext(dispatcher) {
         val others = sharedLogs.readOthers()
         val usedSource = if (others.status == null) ReadingSource.FEEDFLOW else source
+        val histories = listOf(getHistory(device = null)) + others.histories
         val report = createReadingStatsReport(
-            log = (listOf(getHistory(device = null)) + others.histories).combine(usedSource),
+            log = histories.combine(usedSource),
             period = period,
             offset = offset,
             firstDayOfWeek = firstDayOfWeek,
             now = clock.now(),
             timeZone = timeZone,
         )
-        ReadingStats(report, usedSource, others.status)
+        ReadingStats(
+            report = report,
+            source = usedSource,
+            sharedStatus = others.status,
+            // They are FeedFlow's, so Joey has nothing to say about them
+            unreadFeeds = if (usedSource == ReadingSource.JOEY) persistentListOf() else getUnreadFeeds(histories),
+        )
+    }
+
+    /** The feeds of which nothing was ever read, saved or followed a link from, those with the most articles first. */
+    private suspend fun getUnreadFeeds(histories: List<ReadingHistory>): ImmutableList<UnreadFeed> {
+        val feedFlow = histories.filter { it.app == ReadingHistory.APP_FEEDFLOW }
+        val usedTitles = feedFlow.flatMap { log -> log.sessions.map { it.feed } + log.events.map { it.feed } }.toSet()
+        // The log only has the title, which changes when a feed is renamed
+        val articleIds = feedFlow.flatMap { log ->
+            log.sessions.mapNotNull { it.articleId } + log.events.mapNotNull { it.articleId }
+        }
+        val usedIds = databaseHelper.getFeedSourceIdsOfItems(articleIds.distinct())
+        val articles = databaseHelper.countFeedItemsByFeedSource()
+        return databaseHelper.getFeedSources()
+            .filter { it.id !in usedIds && it.title !in usedTitles }
+            .mapNotNull { feed -> articles[feed.id]?.let { UnreadFeed(feed, articles = it) } }
+            .sortedByDescending { it.articles }
+            .toImmutableList()
     }
 
     /** Also runs after every session. */
@@ -104,13 +133,48 @@ class ReadingLog internal constructor(
         }
     }
 
-    private fun save(session: FinishedReadingSession) {
+    /** For every page opened from the reader. */
+    fun addLink(article: ReaderModeData, link: String) {
+        val now = clock.now().toEpochMilliseconds()
+        save {
+            insertEvent(
+                article = article,
+                type = if (link.siteName() == HACKER_NEWS) LoggedEvent.HN_COMMENTS else LoggedEvent.LINK,
+                happenedAt = now,
+                progress = null,
+                category = databaseHelper.getFeedItemCategory(article.id.id),
+                words = countWords(article.content),
+            )
+        }
+    }
+
+    /** For an article that was saved to Wallabag, from the reader or anywhere else. Only its first save counts. */
+    fun addSave(id: FeedItemId) {
+        val now = clock.now().toEpochMilliseconds()
+        save {
+            val article = databaseHelper.getFeedItemUrlInfo(id.id) ?: return@save
+            queries.insertEvent(
+                type = LoggedEvent.SAVE,
+                happened_at = now,
+                progress = null,
+                article_id = article.id,
+                url = article.url,
+                title = article.title,
+                domain = article.url.siteName(),
+                feed = article.feedSourceTitle,
+                tags = databaseHelper.getFeedItemCategory(article.id),
+                words = 0,
+            )
+        }
+    }
+
+    private fun save(write: suspend () -> Unit) {
         scope.launch {
             @Suppress("TooGenericExceptionCaught")
             try {
-                mutex.withLock { write(session) }
+                mutex.withLock { write() }
             } catch (e: Exception) {
-                logger.e(e) { "Couldn't save a reading session" }
+                logger.e(e) { "Couldn't save to the reading log" }
             }
             writeToSharedFolder()
         }
@@ -144,20 +208,38 @@ class ReadingLog internal constructor(
             val isRead = words > 0 && tracker.maxProgress >= READ_PROGRESS &&
                 queries.countWordsRead(id).executeAsOne() >= words * READ_WORDS
             if (isRead && !queries.hasEvent(id, LoggedEvent.READ).executeAsOne()) {
-                queries.insertEvent(
+                insertEvent(
+                    article = article,
                     type = LoggedEvent.READ,
-                    happened_at = clock.now().toEpochMilliseconds(),
+                    happenedAt = clock.now().toEpochMilliseconds(),
                     progress = tracker.maxProgress,
-                    article_id = id,
-                    url = article.url,
-                    title = article.title,
-                    domain = domain,
-                    feed = article.siteName,
-                    tags = category,
-                    words = words.toLong(),
+                    category = category,
+                    words = words,
                 )
             }
         }
+    }
+
+    private fun insertEvent(
+        article: ReaderModeData,
+        type: String,
+        happenedAt: Long,
+        progress: Double?,
+        category: String?,
+        words: Int,
+    ) {
+        queries.insertEvent(
+            type = type,
+            happened_at = happenedAt,
+            progress = progress,
+            article_id = article.id.id,
+            url = article.url,
+            title = article.title,
+            domain = article.url.siteName(),
+            feed = article.siteName,
+            tags = category,
+            words = words.toLong(),
+        )
     }
 
     private fun String.siteName(): String? = parseUrl(this)?.host?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
@@ -166,6 +248,8 @@ class ReadingLog internal constructor(
         /** An article counts as read when its end was reached and at least half of its words were read. */
         const val READ_PROGRESS = 0.85
         const val READ_WORDS = 0.5
+
+        const val HACKER_NEWS = "news.ycombinator.com"
     }
 }
 
@@ -175,7 +259,11 @@ data class ReadingStats(
     val source: ReadingSource,
     /** Null if there is no shared folder. */
     val sharedStatus: SharedReadingStatus?,
+    /** Feeds that have articles, but of which nothing was read since the log started. */
+    val unreadFeeds: ImmutableList<UnreadFeed>,
 )
+
+data class UnreadFeed(val feed: FeedSource, val articles: Int)
 
 private fun Reading_session.toLoggedSession() = LoggedSession(
     startedAt = started_at,
