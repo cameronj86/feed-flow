@@ -119,7 +119,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
-import android.webkit.WebView as AndroidWebView
 
 @Composable
 internal fun ReaderModeScreen(
@@ -915,12 +914,11 @@ private fun ReaderMode(
         }
     }
 
-    var articleWebView by remember { mutableStateOf<AndroidWebView?>(null) }
-    TrackReadingEffect(
-        article = readerModeData,
-        isLoaded = state.loadingState is LoadingState.Finished,
-        viewport = { articleWebView?.readingViewport() },
-    )
+    SideEffect(content) { page.onLoading() }
+    SideEffect(state.loadingState) {
+        if (state.loadingState is LoadingState.Finished) page.onLaidOut()
+    }
+    TrackReadingEffect(article = readerModeData, viewport = page::readingViewport)
 
     val density = LocalDensity.current
     val bottomSafeArea = contentPadding.calculateBottomPadding()
@@ -958,7 +956,6 @@ private fun ReaderMode(
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
                 webView.isVerticalScrollBarEnabled = false
-                articleWebView = webView
                 page.attach(webView)
                 page.onReady = { latestPageReady() }
                 webView.setOnScrollChangeListener { _, _, newScrollY, _, oldScrollY ->

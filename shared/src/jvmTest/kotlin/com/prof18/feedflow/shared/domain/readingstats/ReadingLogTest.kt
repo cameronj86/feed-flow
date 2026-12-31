@@ -27,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -109,6 +110,60 @@ class ReadingLogTest : KoinTestBase() {
         assertEquals(0, report(StatsPeriod.WEEK).articles)
         assertEquals(1, sessions().size)
     }
+
+    @Test
+    fun `an article read at a normal pace with page turns is finished`() = runTest(testDispatcher) {
+        // From slow to a fast reader, from less than a page to many
+        listOf(150, 250, 450).forEach { wordsPerMinute ->
+            listOf(80, 300, 1_000, 6_000).forEach { words ->
+                val id = "$wordsPerMinute-$words"
+                turnPagesThrough(article(id, words), wordsPerMinute, wordsPerPage = 250)
+                assertEquals(1, events(id), "$words words at $wordsPerMinute a minute")
+            }
+        }
+    }
+
+    @Test
+    fun `staying on the last page keeps counting, and the article is finished only when it is left`() =
+        runTest(testDispatcher) {
+            val session = readingLog.startSession(article("a", words = 500), ReadingViewport(0.0, 0.5))
+            timeSource += 1.minutes
+            session.onViewport(ReadingViewport(0.5, 1.0))
+            timeSource += 2.minutes
+            assertEquals(0, events("a"))
+            assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY))
+
+            session.finish()
+            assertEquals(1, events("a"))
+            assertEquals(180_000, sessions().single().active_ms)
+        }
+
+    /** As the reader reports it: a page turn scrolls 95% of the page, and the position is polled. */
+    private fun turnPagesThrough(article: ReaderModeData, wordsPerMinute: Int, wordsPerPage: Int) {
+        val words = countWords(article.content).toDouble()
+        val page = minOf(1.0, wordsPerPage / words)
+        val session = readingLog.startSession(article, ReadingViewport(0.0, page))
+        var top = 0.0
+        var readUntil = 0.0
+        while (true) {
+            // Only what wasn't on the last page is read
+            val seconds = (top + page - readUntil) * words / wordsPerMinute * 60
+            repeat(times = (seconds * 2).toInt()) {
+                timeSource += 500.milliseconds
+                session.onViewport(ReadingViewport(top, top + page))
+            }
+            readUntil = top + page
+            if (readUntil >= 0.999) break
+            top = minOf(top + page * 0.95, 1 - page)
+            session.onViewport(ReadingViewport(top, top + page))
+        }
+        session.finish()
+    }
+
+    private fun events(articleId: String): Int =
+        ReadingLogDB(driver).readingLogQueries.selectAllEvents().executeAsList().count {
+            it.article_id == articleId && it.type == LoggedEvent.READ
+        }
 
     @Test
     fun `the streak survives until the end of the next day`() = runTest(testDispatcher) {

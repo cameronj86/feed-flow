@@ -14,6 +14,7 @@ How it fits around the WebView:
 - `Modifier.readerGestures` listens on the initial pointer pass and leaves taps unconsumed, so links and images keep working. Consuming a swipe cancels the touch for the WebView.
 - Only the page knows what was touched. `ReaderPage.SCRIPT` reports each touch through a JavaScript interface, a little after the touch itself. A tap without a report, such as one on a button above the article or on an embedded video, is ignored. So is a swipe on something that scrolls sideways.
 - The script is part of the article's HTML. Injecting it when the page finishes loading would leave the zones dead until all images are there.
+- `ReaderPage.progress` is null until the new text is laid out. Before that, the page has no height and would look read to the end.
 - Reading stats poll the WebView's position, so page turns count like any other scrolling.
 
 The website shown when an article has no reader content keeps all touches. E2E seeds turn tap zones off, because most flows press the reader's buttons.
