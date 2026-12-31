@@ -419,7 +419,19 @@ class DatabaseHelper(
     }
 
     suspend fun getFeedItemContent(urlHash: String): String? = withContext(backgroundDispatcher) {
-        dbRef.feedItemQueries.selectFeedItemContent(urlHash).executeAsOneOrNull()?.content
+        val content = StringBuilder()
+        var start = 1L
+        do {
+            val part = dbRef.feedItemQueries.selectFeedItemContentPart(
+                start = start.toString(),
+                length = CONTENT_PART_LENGTH.toString(),
+                urlHash = urlHash,
+            ).executeAsOneOrNull()?.part ?: return@withContext null
+            content.append(part)
+            start += CONTENT_PART_LENGTH
+            // Characters outside the BMP take two Chars, so a full part is never shorter than its length
+        } while (part.length >= CONTENT_PART_LENGTH)
+        content.toString()
     }
 
     suspend fun getFeedItemAudioUrl(feedId: String): String? = withContext(backgroundDispatcher) {
@@ -2495,5 +2507,8 @@ class DatabaseHelper(
         private const val KNOWN_IDS_CHUNK_SIZE = 300
         private val SLOW_TRANSACTION = 5.seconds
         private const val SQL_BATCH_SIZE = 500
+
+        /** At most 1 MB, with 4 bytes for every character. */
+        private const val CONTENT_PART_LENGTH = 250_000L
     }
 }
