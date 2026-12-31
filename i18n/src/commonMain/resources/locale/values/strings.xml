@@ -783,6 +783,7 @@
     <string name="reading_stats_share_unavailable">Couldn\'t open this folder. Choose it again.</string>
     <string name="reading_stats_share_change">Change folder</string>
     <string name="reading_stats_share_stop">Stop sharing</string>
+    <string name="reader_mode_save_to_wallabag">Save to Wallabag</string>
     <string name="reader_gestures_title">Reader gestures</string>
     <string name="reader_gestures_tap_zones">Tap zones</string>
     <string name="reader_gestures_tap_zones_description">Tap the middle of an article on the left or right to turn the page, above that for the buttons, below it for the text settings, or at the very bottom for the footer</string>
