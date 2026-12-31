@@ -149,7 +149,8 @@ fun ReaderModeFloatingToolbar(
         null
     }
 
-    val url = readerModeState.shareableUrl()
+    // URL-less items (shown from feed content) have a blank url; hide URL-dependent actions.
+    val url = readerModeState.getUrl?.takeIf { it.isNotBlank() }
     val id = readerModeState.getId
     val latestOpenInBrowser by rememberUpdatedState(openInBrowser)
     val latestOnShareClick by rememberUpdatedState(onShareClick)
@@ -427,10 +428,6 @@ private fun Modifier.toolbarTooltipE2eTag(): Modifier =
 @Composable
 private fun readerToolbarShape(hasAudio: Boolean): Shape =
     if (hasAudio) RoundedCornerShape(28.dp) else FloatingToolbarDefaults.ContainerShape
-
-/** URL-less items (shown from feed content) have a blank url, and no actions that need one. */
-private fun ReaderModeState.shareableUrl(): String? =
-    getUrl?.takeIf { it.isNotBlank() && this !is ReaderModeState.Loading }
 
 private fun browserActions(
     url: String?,
