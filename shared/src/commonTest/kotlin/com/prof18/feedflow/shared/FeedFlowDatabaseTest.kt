@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FeedFlowDatabaseTest : KoinTestBase() {
     private val databaseHelper by inject<DatabaseHelper>()
@@ -117,6 +118,24 @@ class FeedFlowDatabaseTest : KoinTestBase() {
         databaseHelper.insertFeedItems(listOf(feedItem), lastSyncTimestamp = 0)
 
         assertEquals("<article>Stored feed content</article>", databaseHelper.getFeedItemContent("content-item"))
+    }
+
+    @Test
+    fun `feed content is read in full however long it is`() = runTest {
+        val source = createParsedFeedSource(id = "long-feed", title = "Long feed")
+        databaseHelper.insertFeedSource(listOf(source))
+        val feedSource = databaseHelper.getFeedSources().single()
+        // 250,000 characters are read at a time
+        val contents = listOf("", "a".repeat(250_000), "é📖".repeat(300_000), null)
+        val feedItems = contents.mapIndexed { index, content ->
+            FeedItemGenerator.feedItem(id = "item-$index", content = content, feedSource = feedSource)
+        }
+        databaseHelper.insertFeedItems(feedItems, lastSyncTimestamp = 0)
+
+        contents.forEachIndexed { index, content ->
+            assertTrue(content == databaseHelper.getFeedItemContent("item-$index"), "Different content for item-$index")
+        }
+        assertNull(databaseHelper.getFeedItemContent("missing-item"))
     }
 
     @Test

@@ -47,8 +47,10 @@ WHERE feed_source_id = :feedSourceId AND image_url IS NOT NULL;
 countFeedItems:
 SELECT COUNT(*) FROM feed_item;
 
-selectFeedItemContent:
-SELECT content FROM feed_item
+-- In parts, because Android can't read a row of more than 2 MB. Positions start at 1 and count characters.
+-- SQLDelight types the arguments of substr as text, hence the casts.
+selectFeedItemContentPart:
+SELECT substr(content, CAST(:start AS INTEGER), CAST(:length AS INTEGER)) AS part FROM feed_item
 WHERE url_hash = :urlHash;
 
 countUnreadFeeds:
