@@ -3,6 +3,7 @@ package com.prof18.feedflow.shared.domain.readingstats
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.prof18.feedflow.core.model.FeedItemId
+import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
@@ -26,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -110,6 +112,75 @@ class ReadingLogTest : KoinTestBase() {
     }
 
     @Test
+    fun `an article read at a normal pace with page turns is finished`() = runTest(testDispatcher) {
+        // From slow to a fast reader, from less than a page to many
+        listOf(150, 250, 450).forEach { wordsPerMinute ->
+            listOf(80, 300, 1_000, 6_000).forEach { words ->
+                val id = "$wordsPerMinute-$words"
+                turnPagesThrough(article(id, words), wordsPerMinute, wordsPerPage = 250)
+                assertEquals(1, events(id), "$words words at $wordsPerMinute a minute")
+            }
+        }
+    }
+
+    @Test
+    fun `staying on the last page keeps counting, and the article is finished only when it is left`() =
+        runTest(testDispatcher) {
+            val session = readingLog.startSession(article("a", words = 500), ReadingViewport(0.0, 0.5))
+            timeSource += 1.minutes
+            session.onViewport(ReadingViewport(0.5, 1.0))
+            timeSource += 2.minutes
+            assertEquals(0, events("a"))
+            assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY))
+
+            session.finish()
+            assertEquals(1, events("a"))
+            assertEquals(180_000, sessions().single().active_ms)
+        }
+
+    @Test
+    fun `opening the stats saves the visit so far, once`() = runTest(testDispatcher) {
+        val session = readingLog.startSession(article("a", words = 400), WHOLE)
+        timeSource += 2.minutes
+        readingLog.finishOpenSession()
+        assertEquals(2, report(StatsPeriod.WEEK).minutes)
+        assertEquals(1, events("a"))
+
+        timeSource += 1.minutes
+        readingLog.finishOpenSession()
+        session.finish()
+        assertEquals(2, report(StatsPeriod.WEEK).minutes)
+        assertEquals(1, sessions().size)
+    }
+
+    /** As the reader reports it: a page turn scrolls 95% of the page, and the position is polled. */
+    private fun turnPagesThrough(article: ReaderModeData, wordsPerMinute: Int, wordsPerPage: Int) {
+        val words = countWords(article.content).toDouble()
+        val page = minOf(1.0, wordsPerPage / words)
+        val session = readingLog.startSession(article, ReadingViewport(0.0, page))
+        var top = 0.0
+        var readUntil = 0.0
+        while (true) {
+            // Only what wasn't on the last page is read
+            val seconds = (top + page - readUntil) * words / wordsPerMinute * 60
+            repeat(times = (seconds * 2).toInt()) {
+                timeSource += 500.milliseconds
+                session.onViewport(ReadingViewport(top, top + page))
+            }
+            readUntil = top + page
+            if (readUntil >= 0.999) break
+            top = minOf(top + page * 0.95, 1 - page)
+            session.onViewport(ReadingViewport(top, top + page))
+        }
+        session.finish()
+    }
+
+    private fun events(articleId: String): Int =
+        ReadingLogDB(driver).readingLogQueries.selectAllEvents().executeAsList().count {
+            it.article_id == articleId && it.type == LoggedEvent.READ
+        }
+
+    @Test
     fun `the streak survives until the end of the next day`() = runTest(testDispatcher) {
         listOf("2026-12-20", "2026-12-21", "2026-12-22", "2026-12-28", "2026-12-29").forEach { day ->
             now = at("${day}T23:30")
@@ -150,14 +221,45 @@ class ReadingLogTest : KoinTestBase() {
     }
 
     @Test
-    fun `the footer counts articles finished today and this year`() = runTest(testDispatcher) {
-        listOf("2025-12-31T23:30", "2026-01-01T00:30", "2026-12-29T23:30", "2026-12-30T00:30").forEach { time ->
+    fun `the footer counts articles finished today, this week and this year`() = runTest(testDispatcher) {
+        listOf(
+            "2025-12-31T23:30",
+            "2026-01-01T00:30",
+            "2026-12-27T12:00", // a Sunday
+            "2026-12-29T23:30",
+            "2026-12-30T00:30",
+        ).forEach { time ->
             now = at(time)
             read(article(time, words = 100), minutes = 1)
         }
 
-        assertEquals(1, readingLog.countArticlesToday())
-        assertEquals(3, readingLog.countArticlesThisYear())
+        assertEquals(1, footerStat(ReaderFooterStat.ARTICLES_TODAY))
+        assertEquals(2, footerStat(ReaderFooterStat.ARTICLES_THIS_WEEK))
+        assertEquals(3, footerStat(ReaderFooterStat.ARTICLES_THIS_WEEK, firstDayOfWeek = 7))
+        assertEquals(4, footerStat(ReaderFooterStat.ARTICLES_THIS_YEAR))
+        assertNull(footerStat(ReaderFooterStat.NONE))
+    }
+
+    @Test
+    fun `the footer's minutes and words include the open article`() = runTest(testDispatcher) {
+        now = at("2026-12-29T12:00")
+        read(article("yesterday", words = 1_000), minutes = 5)
+        now = at("2026-12-30T12:00")
+        read(article("a", words = 400), minutes = 2)
+        assertEquals(2, footerStat(ReaderFooterStat.MINUTES_TODAY))
+        assertEquals(400, footerStat(ReaderFooterStat.WORDS_TODAY))
+
+        val session = readingLog.startSession(article("b", words = 1_000), WHOLE)
+        timeSource += 1.minutes
+        repeat(times = 2) {
+            assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY, articleWords = 1_000))
+            assertEquals(1_000, footerStat(ReaderFooterStat.WORDS_TODAY, articleWords = 1_000))
+        }
+
+        // The same numbers once it is logged
+        session.finish()
+        assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY))
+        assertEquals(1_000, footerStat(ReaderFooterStat.WORDS_TODAY))
     }
 
     @Test
@@ -325,6 +427,9 @@ class ReadingLogTest : KoinTestBase() {
         val joey = readingLog.getStats(ReadingSource.JOEY, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
         assertTrue(joey.unreadFeeds.isEmpty())
     }
+
+    private suspend fun footerStat(stat: ReaderFooterStat, articleWords: Int = 0, firstDayOfWeek: Int = 1): Int? =
+        readingLog.getFooterStat(stat, articleWords, firstDayOfWeek)
 
     private suspend fun insertFeed(id: String, items: List<String>) {
         val feed = FeedSourceGenerator.feedSource(

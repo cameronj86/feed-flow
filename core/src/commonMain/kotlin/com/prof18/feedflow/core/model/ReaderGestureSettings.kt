@@ -12,5 +12,7 @@ data class ReaderGestureSettings(
     val isSwipeBetweenArticlesEnabled: Boolean = true,
     val swipeDistancePercent: Int = 50,
     val pageTurnPercent: Int = 95,
-    val footer: ReaderFooter = ReaderFooter.ARTICLES_TODAY,
+    val isFooterVisible: Boolean = true,
+    val footerFirstStat: ReaderFooterStat = ReaderFooterStat.ARTICLES_TODAY,
+    val footerSecondStat: ReaderFooterStat = ReaderFooterStat.ARTICLES_THIS_YEAR,
 )

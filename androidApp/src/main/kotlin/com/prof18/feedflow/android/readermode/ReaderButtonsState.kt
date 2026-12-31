@@ -33,13 +33,13 @@ internal class ReaderButtonsState(
         zone: ReaderTapZone,
         turnPage: (up: Boolean) -> Unit,
         showTextSettings: () -> Unit,
-        showNextFooter: () -> Unit,
+        toggleFooter: () -> Unit,
     ) {
         when {
             isExpanded -> isExpanded = false
             zone == ReaderTapZone.BUTTONS -> isExpanded = true
             zone == ReaderTapZone.TEXT_SETTINGS -> showTextSettings()
-            zone == ReaderTapZone.FOOTER -> showNextFooter()
+            zone == ReaderTapZone.FOOTER -> toggleFooter()
             else -> turnPage(zone == ReaderTapZone.PAGE_UP)
         }
     }

@@ -56,6 +56,14 @@ class ReadingTrackerTest {
     }
 
     @Test
+    fun `the end of an article moves away as its images load`() {
+        val tracker = ReadingTracker(now = 0, viewport = ReadingViewport(0.0, 1.0, articleHeight = 1_000.0))
+        tracker.onViewport(now = 1_000, ReadingViewport(0.0, 0.25, articleHeight = 4_000.0))
+        tracker.stop(now = 2_000)
+        assertEquals(0.25, tracker.maxProgress)
+    }
+
+    @Test
     fun `counts words in html`() {
         assertEquals(5, countWords("<p>Don't split&nbsp;well-known words</p><p>twice</p>"))
         assertEquals(2, countWords("<style>p { color: red }</style><!-- a b c -->one<br>two"))

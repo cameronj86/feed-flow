@@ -2,6 +2,7 @@ package com.prof18.feedflow.android.readermode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,34 +31,42 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.android.ui.utils.PreviewTheme
-import com.prof18.feedflow.core.model.ReaderFooter
+import com.prof18.feedflow.core.model.ReaderFooterStat
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeState
+import com.prof18.feedflow.i18n.FeedFlowStrings
 import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
+import java.text.NumberFormat
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 internal val READER_FOOTER_HEIGHT = 40.dp
 
-/** Joey's footer: how much of the article is left, and how many articles were read. */
+/** Joey's footer: how much of the article is read, and up to two numbers about reading. */
 @Composable
 internal fun ReaderFooterBar(
     readerModeState: ReaderModeState,
-    footer: ReaderFooter,
+    settings: ReaderGestureSettings,
     page: ReaderPage,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (footer == ReaderFooter.HIDDEN || readerModeState !is ReaderModeState.Success) return
+    if (!settings.isFooterVisible || readerModeState !is ReaderModeState.Success) return
 
     val article = readerModeState.readerModeData
+    val words = rememberWordCount(article)
     ReaderFooterContent(
         progress = page.progress,
-        words = rememberWordCount(article),
-        articlesRead = rememberArticlesRead(article, footer),
-        footer = footer,
+        words = words,
+        stats = rememberFooterStats(article, words, settings),
         onClick = onClick,
         modifier = modifier,
     )
@@ -66,7 +75,7 @@ internal fun ReaderFooterBar(
     LaunchedEffect(page) {
         while (true) {
             page.updateProgress()
-            delay(PROGRESS_INTERVAL)
+            delay(UPDATE_INTERVAL)
         }
     }
 }
@@ -79,30 +88,36 @@ private fun rememberWordCount(article: ReaderModeData): Int {
     return words
 }
 
-/** Loaded again for every article and after a pause, which is when a finished article is logged. */
+/** Keeps up with the time and words of the open article. Others are logged when they are left. */
 @Composable
-private fun rememberArticlesRead(article: ReaderModeData, footer: ReaderFooter): Int? {
+private fun rememberFooterStats(
+    article: ReaderModeData,
+    words: Int,
+    settings: ReaderGestureSettings,
+): ImmutableList<FooterStat> {
     val readingLog = koinInject<ReadingLog>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var articles by remember(footer) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(article.id, footer, lifecycle) {
+    val shown = listOf(settings.footerFirstStat, settings.footerSecondStat).distinct()
+    var stats by remember(shown) { mutableStateOf<ImmutableList<FooterStat>>(persistentListOf()) }
+    LaunchedEffect(article.id, words, shown, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            articles = when (footer) {
-                ReaderFooter.ARTICLES_TODAY -> readingLog.countArticlesToday()
-                ReaderFooter.ARTICLES_THIS_YEAR -> readingLog.countArticlesThisYear()
-                ReaderFooter.HIDDEN -> null
+            while (true) {
+                val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek.value
+                stats = shown.mapNotNull { stat ->
+                    readingLog.getFooterStat(stat, words, firstDayOfWeek)?.let { FooterStat(stat, it) }
+                }.toImmutableList()
+                delay(UPDATE_INTERVAL)
             }
         }
     }
-    return articles
+    return stats
 }
 
 @Composable
 internal fun ReaderFooterContent(
     progress: Float?,
     words: Int,
-    articlesRead: Int?,
-    footer: ReaderFooter,
+    stats: ImmutableList<FooterStat>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -128,35 +143,46 @@ internal fun ReaderFooterContent(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
             modifier = Modifier.weight(1f).padding(horizontal = Spacing.medium),
         ) {
-            val percentLeft = progress?.let { "${percentLeft(it)}%" }
+            val percentRead = progress?.let { "${percentRead(it)}%" }
             val minutesLeft = progress?.let { minutesLeft(it, words) }
             Text(
                 text = when {
-                    percentLeft == null -> ""
-                    minutesLeft == null -> strings.readerFooterLeft(percentLeft)
-                    else -> strings.readerFooterTimeLeft(percentLeft, minutesLeft.toString())
+                    percentRead == null -> ""
+                    minutesLeft == null -> strings.readerFooterRead(percentRead)
+                    else -> strings.readerFooterReadTimeLeft(percentRead, minutesLeft.toString())
                 },
                 style = style,
                 color = color,
+                maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = when {
-                    articlesRead == null -> ""
-                    footer == ReaderFooter.ARTICLES_THIS_YEAR -> strings.readerFooterThisYear(articlesRead.toString())
-                    else -> strings.readerFooterToday(articlesRead.toString())
-                },
+                text = stats.joinToString(separator = " · ") { it.label(strings) },
                 style = style,
                 color = color,
+                maxLines = 1,
             )
         }
     }
 }
 
-/** Only 0 at the very end. */
-internal fun percentLeft(progress: Float): Int = FULL_PERCENT - (progress * FULL_PERCENT).toInt()
+private fun FooterStat.label(strings: FeedFlowStrings): String {
+    val number = NumberFormat.getIntegerInstance().format(value)
+    return when (stat) {
+        ReaderFooterStat.ARTICLES_TODAY -> strings.readerFooterToday(number)
+        ReaderFooterStat.ARTICLES_THIS_WEEK -> strings.readerFooterThisWeek(number)
+        ReaderFooterStat.ARTICLES_THIS_YEAR -> strings.readerFooterThisYear(number)
+        ReaderFooterStat.MINUTES_TODAY -> strings.readerFooterMinToday(number)
+        ReaderFooterStat.WORDS_TODAY -> strings.readerFooterNumberOfWordsToday(number)
+        ReaderFooterStat.NONE -> ""
+    }
+}
+
+/** Only 100 at the very end. */
+internal fun percentRead(progress: Float): Int = (progress * FULL_PERCENT).toInt()
 
 /** Null at the end, and for articles that take no time to read. */
 internal fun minutesLeft(progress: Float, words: Int): Int? {
@@ -168,7 +194,7 @@ private const val FULL_PERCENT = 100
 
 /** Joey's default. */
 private const val WORDS_PER_MINUTE = 200
-private val PROGRESS_INTERVAL = 3.seconds
+private val UPDATE_INTERVAL = 3.seconds
 
 @Preview
 @Composable
@@ -177,9 +203,13 @@ private fun ReaderFooterContentPreview() {
         ReaderFooterContent(
             progress = 0.37f,
             words = 1_400,
-            articlesRead = 3,
-            footer = ReaderFooter.ARTICLES_TODAY,
+            stats = persistentListOf(
+                FooterStat(ReaderFooterStat.ARTICLES_TODAY, value = 3),
+                FooterStat(ReaderFooterStat.ARTICLES_THIS_YEAR, value = 1_204),
+            ),
             onClick = {},
         )
     }
 }
+
+internal data class FooterStat(val stat: ReaderFooterStat, val value: Int)

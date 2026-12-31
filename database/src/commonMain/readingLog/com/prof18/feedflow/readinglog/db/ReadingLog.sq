@@ -52,6 +52,12 @@ SELECT EXISTS(SELECT 1 FROM article_event WHERE article_id = :articleId AND type
 countEventsSince:
 SELECT COUNT(*) FROM article_event WHERE type = :type AND happened_at >= :since;
 
+sumActiveMsSince:
+SELECT CAST(COALESCE(SUM(active_ms), 0) AS INTEGER) FROM reading_session WHERE started_at >= :since;
+
+sumWordsReadSince:
+SELECT CAST(COALESCE(SUM(words_read), 0) AS INTEGER) FROM reading_session WHERE started_at >= :since;
+
 selectAllSessions:
 SELECT * FROM reading_session ORDER BY _id;
 

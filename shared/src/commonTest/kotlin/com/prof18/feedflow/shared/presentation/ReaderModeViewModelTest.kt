@@ -10,7 +10,6 @@ import com.prof18.feedflow.core.model.FeedOrder
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.ParsedFeedSource
 import com.prof18.feedflow.core.model.ReaderFontFamily
-import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.SearchState
@@ -499,19 +498,11 @@ class ReaderModeViewModelTest : KoinTestBase() {
     }
 
     @Test
-    fun `the footer goes from today to this year to hidden and back`() = runTest {
-        val shown = List(4) {
-            viewModel.readerGestureSettingsState.value.footer.also { viewModel.showNextFooter() }
+    fun `the footer hides with one tap and comes back with the next`() = runTest {
+        val shown = List(3) {
+            viewModel.readerGestureSettingsState.value.isFooterVisible.also { viewModel.toggleFooter() }
         }
-        assertEquals(
-            listOf(
-                ReaderFooter.ARTICLES_TODAY,
-                ReaderFooter.ARTICLES_THIS_YEAR,
-                ReaderFooter.HIDDEN,
-                ReaderFooter.ARTICLES_TODAY,
-            ),
-            shown,
-        )
+        assertEquals(listOf(true, false, true), shown)
     }
 
     @Test

@@ -5,7 +5,7 @@ import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ParsedFeedSource
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
-import com.prof18.feedflow.core.model.ReaderFooter
+import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.utils.BrowserIds
 import com.prof18.feedflow.database.DatabaseHelper
@@ -52,12 +52,23 @@ class ReadingBehaviorSettingsViewModelTest : KoinTestBase() {
             isSwipeBetweenArticlesEnabled = false,
             swipeDistancePercent = 33,
             pageTurnPercent = 100,
-            footer = ReaderFooter.HIDDEN,
+            isFooterVisible = false,
+            footerFirstStat = ReaderFooterStat.MINUTES_TODAY,
+            footerSecondStat = ReaderFooterStat.NONE,
         )
         viewModel.updateReaderGestureSettings(changed)
 
         assertEquals(changed, viewModel.readerGestureSettingsState.value)
         assertEquals(changed, SettingsRepository(settings).readerGestureSettingsState.value)
+    }
+
+    @Test
+    fun `a footer that was hidden before the update stays hidden`() = runTest {
+        settings.putString("READER_FOOTER", "ARTICLES_THIS_YEAR")
+        assertTrue(SettingsRepository(settings).readerGestureSettingsState.value.isFooterVisible)
+
+        settings.putString("READER_FOOTER", "HIDDEN")
+        assertFalse(SettingsRepository(settings).readerGestureSettingsState.value.isFooterVisible)
     }
 
     @Test

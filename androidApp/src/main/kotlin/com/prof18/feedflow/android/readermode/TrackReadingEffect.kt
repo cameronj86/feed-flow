@@ -1,6 +1,5 @@
 package com.prof18.feedflow.android.readermode
 
-import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,22 +17,24 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Logs the time the article is on screen, one session per visit: leaving the reader or the app ends it.
  *
+ * It starts once the text can be read. Waiting for the images would leave out the time spent on the first pages.
  * It polls the position instead of listening to scrolls, because the page also gets taller as images load.
  *
- * @param viewport null while the page has no height yet
+ * @param isPaused while something else covers the article
+ * @param viewport null until the text of the article is laid out
  */
 @Composable
 internal fun TrackReadingEffect(
     article: ReaderModeData,
-    isLoaded: Boolean,
+    isPaused: Boolean,
     viewport: () -> ReadingViewport?,
 ) {
     val readingLog = koinInject<ReadingLog>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentViewport by rememberUpdatedState(viewport)
 
-    LaunchedEffect(article.id, article.content, isLoaded, lifecycle) {
-        if (!isLoaded) return@LaunchedEffect
+    LaunchedEffect(article.id, article.content, isPaused, lifecycle) {
+        if (isPaused) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var start = currentViewport()
             while (start == null) {
@@ -52,13 +53,6 @@ internal fun TrackReadingEffect(
             }
         }
     }
-}
-
-internal fun WebView.readingViewport(): ReadingViewport? {
-    @Suppress("DEPRECATION")
-    val contentHeightPx = (contentHeight * scale).toDouble()
-    if (contentHeightPx <= 0 || height <= 0) return null
-    return ReadingViewport(top = scrollY / contentHeightPx, bottom = (scrollY + height) / contentHeightPx)
 }
 
 private val POLL_INTERVAL = 500.milliseconds

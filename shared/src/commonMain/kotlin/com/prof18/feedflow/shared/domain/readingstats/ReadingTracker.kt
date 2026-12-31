@@ -4,8 +4,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The part of an article that is on screen, as fractions of the article height. */
-data class ReadingViewport(val top: Double, val bottom: Double)
+/**
+ * The part of an article that is on screen, as fractions of the article height.
+ *
+ * @property articleHeight in any unit, or 0 if it never changes. Articles get taller as their images load.
+ */
+data class ReadingViewport(val top: Double, val bottom: Double, val articleHeight: Double = 0.0)
 
 /**
  * Works out how much of an article was read during one visit, from what was on screen and for how long.
@@ -40,33 +44,47 @@ internal class ReadingTracker(now: Long, viewport: ReadingViewport) {
         val normalized = newViewport.normalized()
         if (normalized == viewport) return
         creditTime(now)
+        // What was the end of the article before its images were there isn't the end anymore
+        val oldHeight = viewport.articleHeight
+        if (oldHeight > 0 && normalized.articleHeight > oldHeight) maxProgress *= oldHeight / normalized.articleHeight
         viewport = normalized
     }
 
     fun stop(now: Long) = creditTime(now)
 
-    fun wordsRead(articleWords: Int): Int {
+    /** Includes the time since the last scroll, without crediting it yet. */
+    fun activeMsAt(now: Long): Long = activeMs + elapsedMs(now)
+
+    /** @param now includes the time since the last scroll, without crediting it yet */
+    fun wordsRead(articleWords: Int, now: Long = lastTime): Int {
         val wordsPerSlice = articleWords / SLICES.toDouble()
-        return sliceMs.sumOf { min(wordsPerSlice, it * MAX_WORDS_PER_MINUTE / MINUTE_MS) }.roundToInt()
+        val elapsed = elapsedMs(now)
+        return sliceMs.withIndex().sumOf { (slice, ms) ->
+            min(wordsPerSlice, (ms + elapsed * shareOfScreen(slice)) * MAX_WORDS_PER_MINUTE / MINUTE_MS)
+        }.roundToInt()
     }
 
+    private fun elapsedMs(now: Long): Long = (now - lastTime).coerceIn(0, IDLE_LIMIT_MS)
+
     private fun creditTime(now: Long) {
-        val elapsed = (now - lastTime).coerceIn(0, IDLE_LIMIT_MS)
+        val elapsed = elapsedMs(now)
         lastTime = now
         activeMs += elapsed
         if (elapsed > 0) maxProgress = max(maxProgress, viewport.bottom)
 
+        for (slice in 0 until SLICES) sliceMs[slice] += elapsed * shareOfScreen(slice)
+    }
+
+    private fun shareOfScreen(slice: Int): Double {
         val visible = viewport.bottom - viewport.top
-        if (visible <= 0) return
-        for (slice in 0 until SLICES) {
-            val overlap = min(viewport.bottom, (slice + 1.0) / SLICES) - max(viewport.top, slice / SLICES.toDouble())
-            if (overlap > 0) sliceMs[slice] += elapsed * overlap / visible
-        }
+        if (visible <= 0) return 0.0
+        val overlap = min(viewport.bottom, (slice + 1.0) / SLICES) - max(viewport.top, slice / SLICES.toDouble())
+        return max(0.0, overlap) / visible
     }
 
     private fun ReadingViewport.normalized(): ReadingViewport {
         val validTop = top.coerceIn(0.0, 1.0)
-        return ReadingViewport(top = validTop, bottom = max(validTop, bottom.coerceIn(0.0, 1.0)))
+        return copy(top = validTop, bottom = max(validTop, bottom.coerceIn(0.0, 1.0)))
     }
 
     companion object {

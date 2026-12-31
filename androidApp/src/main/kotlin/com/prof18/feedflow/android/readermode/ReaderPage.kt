@@ -11,6 +11,7 @@ import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prof18.feedflow.shared.domain.readingstats.ReadingViewport
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,6 +31,9 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
     var progress by mutableStateOf<Float?>(null)
         private set
 
+    /** Until then the height is that of nothing, or of the last article, and everything looks read. */
+    private var isLaidOut = false
+
     private val mainThread = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var touch = CompletableDeferred<ReaderTouch>()
@@ -45,7 +49,7 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
     @SuppressLint("AddJavascriptInterface")
     fun attach(webView: WebView) {
         this.webView = webView
-        progress = null
+        onLoading()
         lastScrollAt = 0
         pageTurnedAt = 0
         webView.addJavascriptInterface(Reporter(webView), JS_NAME)
@@ -57,13 +61,36 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
         this.webView = null
     }
 
+    /** Another article, or the same one with other content, is about to replace the page. */
+    fun onLoading() {
+        isLaidOut = false
+        progress = null
+    }
+
+    fun onLaidOut() {
+        isLaidOut = true
+        updateProgress()
+    }
+
+    /** What is on screen, or null until the text is laid out. */
+    fun readingViewport(): ReadingViewport? {
+        val webView = webView?.takeIf { isLaidOut } ?: return null
+        val contentHeight = webView.contentHeightPx().toDouble()
+        if (contentHeight <= 0 || webView.height <= 0) return null
+        return ReadingViewport(
+            top = webView.scrollY / contentHeight,
+            bottom = (webView.scrollY + webView.height) / contentHeight,
+            articleHeight = contentHeight,
+        )
+    }
+
     fun onScrolled() {
         lastScrollAt = now()
         updateProgress()
     }
 
     fun updateProgress() {
-        val webView = webView ?: return
+        val webView = webView?.takeIf { isLaidOut } ?: return
         val contentHeight = webView.contentHeightPx()
         progress = when {
             contentHeight <= 0 || webView.height <= 0 -> null
@@ -140,7 +167,19 @@ internal class ReaderPage(private val now: () -> Long = SystemClock::uptimeMilli
 
         @JavascriptInterface
         fun onReady() {
-            mainThread.post { if (webView === source) this@ReaderPage.onReady() }
+            mainThread.post {
+                if (webView !== source) return@post
+                this@ReaderPage.onReady()
+                // The text is there, but its height only is once it has been drawn
+                source.postVisualStateCallback(
+                    0,
+                    object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            if (webView === source) onLaidOut()
+                        }
+                    },
+                )
+            }
         }
     }
 

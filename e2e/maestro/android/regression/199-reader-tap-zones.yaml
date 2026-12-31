@@ -39,6 +39,24 @@ appId: com.prof18.feedflow.debug
 - assertVisible:
     id: reader_next_button
 - tapOn:
+    id: reader_settings_button
+- assertVisible:
+    id: reader_settings_sheet
+- back
+- runFlow:
+    when:
+      notVisible:
+        id: reader_stats_button
+    commands:
+      - tapOn:
+          id: reader_more_menu_button
+- tapOn:
+    id: reader_stats_button
+- assertVisible: "Reading stats"
+- back
+- assertVisible:
+    id: reader_article_e2e_large_article_001
+- tapOn:
     point: 80%,50%
 - assertNotVisible:
     id: reader_next_button
@@ -50,14 +68,15 @@ appId: com.prof18.feedflow.debug
     id: reader_text_settings_sheet
 - back
 
-# Very bottom: the footer goes from today to this year to hidden
-- assertVisible: ".* today"
-- tapOn:
-    id: reader_footer
-- assertVisible: ".* this year"
+# Very bottom: one tap hides the footer, the next brings it back
+- assertVisible: ".* today · .* this year"
 - tapOn:
     id: reader_footer
 - assertNotVisible:
+    id: reader_footer
+- tapOn:
+    point: 50%,96%
+- assertVisible:
     id: reader_footer
 
 # Left for the next article, right for the previous one

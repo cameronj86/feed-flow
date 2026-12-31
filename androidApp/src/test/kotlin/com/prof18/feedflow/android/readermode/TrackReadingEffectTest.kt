@@ -59,7 +59,7 @@ class TrackReadingEffectTest {
         var isReading by mutableStateOf(true)
         var viewport by mutableStateOf<ReadingViewport?>(null)
         compose.setContent {
-            if (isReading) TrackReadingEffect(article, isLoaded = true, viewport = { viewport })
+            if (isReading) TrackReadingEffect(article, isPaused = false, viewport = { viewport })
         }
 
         // The page has no height until it is laid out

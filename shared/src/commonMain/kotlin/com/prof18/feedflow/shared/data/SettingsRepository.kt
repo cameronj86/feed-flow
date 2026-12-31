@@ -9,7 +9,7 @@ import com.prof18.feedflow.core.model.NotificationMode
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
 import com.prof18.feedflow.core.model.ReaderFontFamily
 import com.prof18.feedflow.core.model.ReaderFontSettings
-import com.prof18.feedflow.core.model.ReaderFooter
+import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ThemeMode
@@ -360,18 +360,30 @@ class SettingsRepository(
                 SettingsFields.READER_PAGE_TURN_PERCENT.name,
                 defaults.pageTurnPercent,
             ),
-            footer = settings.getStringOrNull(SettingsFields.READER_FOOTER.name)
-                ?.let { name -> ReaderFooter.entries.firstOrNull { it.name == name } }
-                ?: defaults.footer,
+            isFooterVisible = settings.getBoolean(
+                SettingsFields.READER_FOOTER_VISIBLE.name,
+                // The footer used to be hidden through what it shows
+                defaultValue = settings.getStringOrNull(SettingsFields.READER_FOOTER.name) != "HIDDEN",
+            ),
+            footerFirstStat = getReaderFooterStat(SettingsFields.READER_FOOTER_FIRST_STAT)
+                ?: defaults.footerFirstStat,
+            footerSecondStat = getReaderFooterStat(SettingsFields.READER_FOOTER_SECOND_STAT)
+                ?: defaults.footerSecondStat,
         )
     }
+
+    private fun getReaderFooterStat(field: SettingsFields): ReaderFooterStat? =
+        settings.getStringOrNull(field.name)
+            ?.let { name -> ReaderFooterStat.entries.firstOrNull { it.name == name } }
 
     fun setReaderGestureSettings(value: ReaderGestureSettings) {
         settings[SettingsFields.READER_TAP_ZONES.name] = value.isTapZonesEnabled
         settings[SettingsFields.READER_SWIPE_ARTICLES.name] = value.isSwipeBetweenArticlesEnabled
         settings[SettingsFields.READER_SWIPE_DISTANCE_PERCENT.name] = value.swipeDistancePercent
         settings[SettingsFields.READER_PAGE_TURN_PERCENT.name] = value.pageTurnPercent
-        settings[SettingsFields.READER_FOOTER.name] = value.footer.name
+        settings[SettingsFields.READER_FOOTER_VISIBLE.name] = value.isFooterVisible
+        settings[SettingsFields.READER_FOOTER_FIRST_STAT.name] = value.footerFirstStat.name
+        settings[SettingsFields.READER_FOOTER_SECOND_STAT.name] = value.footerSecondStat.name
         readerGestureSettingsMutableState.value = value
     }
 
@@ -547,5 +559,8 @@ private enum class SettingsFields {
     READER_SWIPE_DISTANCE_PERCENT,
     READER_PAGE_TURN_PERCENT,
     READER_FOOTER,
+    READER_FOOTER_VISIBLE,
+    READER_FOOTER_FIRST_STAT,
+    READER_FOOTER_SECOND_STAT,
     READING_STATS_FOLDER,
 }

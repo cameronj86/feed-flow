@@ -783,7 +783,8 @@
     <string name="reading_stats_share_unavailable">Couldn\'t open this folder. Choose it again.</string>
     <string name="reading_stats_share_change">Change folder</string>
     <string name="reading_stats_share_stop">Stop sharing</string>
-    <string name="reader_mode_save_to_wallabag">Save to Wallabag</string>
+    <string name="reader_mode_save_to_joey">Save to Joey</string>
+    <string name="reader_mode_settings">Reader settings</string>
     <string name="reader_gestures_title">Reader gestures</string>
     <string name="reader_gestures_tap_zones">Tap zones</string>
     <string name="reader_gestures_tap_zones_description">Tap the middle of an article on the left or right to turn the page, above that for the buttons, below it for the text settings, or at the very bottom for the footer</string>
@@ -797,8 +798,21 @@
     <string name="reader_gestures_page_turn_description">How much of the visible page to scroll. A little less than all of it keeps the last lines in view.</string>
     <string name="reader_gestures_keep_swiping">Keep swiping to open</string>
     <string name="reader_gestures_release">Release to open</string>
-    <string name="reader_footer_left">%s left</string>
-    <string name="reader_footer_time_left">%1$s · %2$s min left</string>
+    <string name="reader_footer_title">Reader footer</string>
+    <string name="reader_footer_description">Tap the very bottom of an article to show or hide the footer</string>
+    <string name="reader_footer_first_stat">First stat</string>
+    <string name="reader_footer_second_stat">Second stat</string>
+    <string name="reader_footer_articles_today">Articles read today</string>
+    <string name="reader_footer_articles_this_week">Articles read this week</string>
+    <string name="reader_footer_articles_this_year">Articles read this year</string>
+    <string name="reader_footer_minutes_today">Minutes read today</string>
+    <string name="reader_footer_words_today">Words read today</string>
+    <string name="reader_footer_none">None</string>
+    <string name="reader_footer_read">%s read</string>
+    <string name="reader_footer_read_time_left">%1$s read · %2$s min left</string>
     <string name="reader_footer_today">%s today</string>
+    <string name="reader_footer_this_week">%s this week</string>
     <string name="reader_footer_this_year">%s this year</string>
+    <string name="reader_footer_min_today">%s min today</string>
+    <string name="reader_footer_number_of_words_today">%s words today</string>
 </resources>

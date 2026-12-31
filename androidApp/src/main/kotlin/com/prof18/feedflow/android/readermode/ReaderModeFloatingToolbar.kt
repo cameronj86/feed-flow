@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,13 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MoveToInbox
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Share
@@ -33,11 +34,10 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PlainTooltip
@@ -56,12 +56,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.android.R
 import com.prof18.feedflow.android.components.rememberConfirmedBookmarkAction
 import com.prof18.feedflow.android.ui.icons.BookmarkIcon
 import com.prof18.feedflow.android.ui.icons.BookmarkOffIcon
@@ -71,6 +71,7 @@ import com.prof18.feedflow.android.ui.utils.exposeTestTagsAsResourceIds
 import com.prof18.feedflow.core.model.ArticleReportUiState
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ShownContentSource
 import com.prof18.feedflow.i18n.FeedFlowStrings
@@ -84,18 +85,6 @@ private data class ToolbarAction(
     val isSelected: Boolean? = null,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
-)
-
-private fun contentSourceToolbarAction(
-    shownContentSource: ShownContentSource,
-    strings: FeedFlowStrings,
-    onClick: () -> Unit,
-): ToolbarAction = ToolbarAction(
-    icon = Icons.Default.RssFeed,
-    label = strings.readerContentSourceFeed,
-    testTag = ReaderModeE2eIds.CONTENT_SOURCE_BUTTON,
-    isSelected = shownContentSource == ShownContentSource.FEED,
-    onClick = onClick,
 )
 
 private fun speechToolbarAction(
@@ -146,8 +135,9 @@ fun ReaderModeFloatingToolbar(
     isVisible: Boolean = true,
     audioContent: (@Composable () -> Unit)? = null,
     onSaveToWallabagClick: ((String) -> Unit)? = null,
+    showTextSettingsInMenu: Boolean = true,
+    onStatsClick: () -> Unit = {},
 ) {
-    var showOverflowMenu by remember { mutableStateOf(false) }
     val strings = LocalFeedFlowStrings.current
     val isDarkTheme = isSystemInDarkTheme()
     val toolbarContainerColor = if (isDarkTheme) {
@@ -168,11 +158,13 @@ fun ReaderModeFloatingToolbar(
     val latestOnShareClick by rememberUpdatedState(onShareClick)
     val latestOnSaveToWallabagClick by rememberUpdatedState(onSaveToWallabagClick)
     val canSaveToWallabag = onSaveToWallabagClick != null
+    val joeyIcon = ImageVector.vectorResource(R.drawable.ic_joey)
     val latestOnArchiveClick by rememberUpdatedState(onArchiveClick)
     val latestOnCommentsClick by rememberUpdatedState(onCommentsClick)
     val latestOnToggleContentSource by rememberUpdatedState(onToggleContentSource)
     val latestOnListenClick by rememberUpdatedState(onListenClick)
     val latestOnShowTextSettingsChange by rememberUpdatedState(onShowTextSettingsChange)
+    val latestOnStatsClick by rememberUpdatedState(onStatsClick)
     val latestOnReportArticle by rememberUpdatedState(onReportArticle)
     var isBookmarked by remember(readerModeState) {
         mutableStateOf(readerModeState.getIsBookmarked)
@@ -187,112 +179,37 @@ fun ReaderModeFloatingToolbar(
 
     val isContentVisible = expanded && readerModeState !is ReaderModeState.Loading
 
-    // Build action lists regardless of isContentVisible so AnimatedVisibility can animate exit
-    // Order: Browser, Wallabag, Share | < > | Bookmark, Comments, Archive, Text Settings, RSS Content
-    val leadingActions = remember(readerModeState, strings, url, canSaveToWallabag) {
-        buildList {
-            if (readerModeState !is ReaderModeState.Loading && url != null) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.Language,
-                        label = strings.readerModeBrowserButtonContentDescription,
-                        testTag = ReaderModeE2eIds.BROWSER_BUTTON,
-                        onClick = { latestOpenInBrowser(url) },
-                    ),
-                )
-                addWallabagAction(canSaveToWallabag, strings) { latestOnSaveToWallabagClick?.invoke(url) }
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.Share,
-                        label = strings.menuShare,
-                        onClick = {
-                            val title = (readerModeState as? ReaderModeState.Success)?.readerModeData?.title
-                            latestOnShareClick(url, title)
-                        },
-                    ),
-                )
-            }
-        }
-            .toImmutableList()
+    // Built regardless of isContentVisible, so that AnimatedVisibility can animate the exit
+    val leadingActions = remember(strings, url) {
+        browserActions(url, strings) { latestOpenInBrowser(it) }
     }
-
-    val shownContentSource = (readerModeState as? ReaderModeState.Success)?.readerModeData?.shownContentSource
-    val canToggleContentSource =
-        (readerModeState as? ReaderModeState.Success)?.readerModeData?.canToggleContentSource == true
-    val trailingActions = remember(
+    val bookmarkAction = remember(id, isBookmarked, strings, confirmedBookmarkAction) {
+        bookmarkAction(id, isBookmarked, strings, confirmedBookmarkAction)
+    }
+    val trailingActions = remember(strings, url, canSaveToWallabag, joeyIcon) {
+        val joey = joeyActions(url.takeIf { canSaveToWallabag }, joeyIcon, strings) {
+            latestOnSaveToWallabagClick?.invoke(it)
+        }
+        (listOf(statsAction(strings) { latestOnStatsClick() }) + joey).toImmutableList()
+    }
+    val menuActions = remember(
         readerModeState,
         strings,
         url,
-        id,
-        isBookmarked,
-        shownContentSource,
-        confirmedBookmarkAction,
         isPreparingSpeech,
         isSpeechPlaying,
         articleReportState,
+        showTextSettingsInMenu,
     ) {
+        val article = (readerModeState as? ReaderModeState.Success)?.readerModeData
         buildList {
-            if (id != null) {
-                val bookmarkLabel = if (isBookmarked) {
-                    strings.menuRemoveFromBookmark
-                } else {
-                    strings.menuAddToBookmark
-                }
-                val bookmarkIcon = if (isBookmarked) {
-                    BookmarkOffIcon
-                } else {
-                    BookmarkIcon
-                }
-                add(
-                    ToolbarAction(
-                        icon = bookmarkIcon,
-                        label = bookmarkLabel,
-                        testTag = ReaderModeE2eIds.BOOKMARK_BUTTON,
-                        onClick = {
-                            confirmedBookmarkAction(FeedItemId(id), !isBookmarked)
-                        },
-                    ),
-                )
-            }
-            if (readerModeState is ReaderModeState.Success) {
-                readerModeState.readerModeData.commentsUrl?.let { commentsUrl ->
-                    add(
-                        ToolbarAction(
-                            icon = Icons.AutoMirrored.Filled.Comment,
-                            label = strings.readerModeCommentsButtonContentDescription,
-                            onClick = { latestOnCommentsClick(commentsUrl) },
-                        ),
-                    )
-                }
-            }
-            if (url != null) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.LockOpen,
-                        label = strings.readerModeArchiveButton,
-                        onClick = { latestOnArchiveClick(url) },
-                    ),
-                )
-            }
-            if (readerModeState is ReaderModeState.Success) {
+            if (url != null) addShareAction(strings) { latestOnShareClick(url, article?.title) }
+            article?.commentsUrl?.let { addCommentsAction(strings) { latestOnCommentsClick(it) } }
+            if (url != null) addArchiveAction(strings) { latestOnArchiveClick(url) }
+            if (article != null) {
                 add(speechToolbarAction(isPreparingSpeech, isSpeechPlaying, strings) { latestOnListenClick() })
-                add(
-                    ToolbarAction(
-                        icon = Icons.Outlined.TextFields,
-                        label = strings.readerModeTextSettings,
-                        testTag = ReaderModeE2eIds.FONT_SIZE_BUTTON,
-                        onClick = { latestOnShowTextSettingsChange(true) },
-                    ),
-                )
-            }
-            if (shownContentSource != null && canToggleContentSource) {
-                add(
-                    contentSourceToolbarAction(
-                        shownContentSource = shownContentSource,
-                        strings = strings,
-                        onClick = { latestOnToggleContentSource() },
-                    ),
-                )
+                if (showTextSettingsInMenu) addTextSettingsAction(strings) { latestOnShowTextSettingsChange(true) }
+                addContentSourceAction(article, strings) { latestOnToggleContentSource() }
             }
             addReportAction(articleReportState, strings) { latestOnReportArticle() }
         }
@@ -314,62 +231,29 @@ fun ReaderModeFloatingToolbar(
         ) {
             Column {
                 audioContent?.invoke()
-                OverflowToolbarLayout(
+                RibbonLayout(
+                    previousAction = ToolbarAction(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        label = strings.previousArticle,
+                        testTag = ReaderModeE2eIds.PREVIOUS_BUTTON,
+                        enabled = canNavigatePrevious,
+                        onClick = onNavigateToPrevious,
+                    ),
                     leadingActions = leadingActions,
+                    bookmarkAction = bookmarkAction,
+                    menuActions = menuActions,
                     trailingActions = trailingActions,
+                    nextAction = ToolbarAction(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        label = strings.nextArticle,
+                        testTag = ReaderModeE2eIds.NEXT_BUTTON,
+                        enabled = canNavigateNext,
+                        onClick = onNavigateToNext,
+                    ),
                     isContentVisible = isContentVisible,
-                    showOverflowMenu = showOverflowMenu,
-                    onShowOverflowMenu = { showOverflowMenu = it },
-                    moreOptionsLabel = strings.moreOptionsButtonContentDescription,
                     fillAvailableWidth = audioContent != null,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = TooltipAnchorPosition.Above,
-                        ),
-                        state = rememberTooltipState(),
-                        tooltip = {
-                            PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
-                                Text(strings.previousArticle)
-                            }
-                        },
-                    ) {
-                        IconButton(
-                            modifier = Modifier.testTag(ReaderModeE2eIds.PREVIOUS_BUTTON),
-                            enabled = canNavigatePrevious,
-                            onClick = onNavigateToPrevious,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = strings.previousArticle,
-                            )
-                        }
-                    }
-
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = TooltipAnchorPosition.Above,
-                        ),
-                        state = rememberTooltipState(),
-                        tooltip = {
-                            PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
-                                Text(strings.nextArticle)
-                            }
-                        },
-                    ) {
-                        IconButton(
-                            modifier = Modifier.testTag(ReaderModeE2eIds.NEXT_BUTTON),
-                            enabled = canNavigateNext,
-                            onClick = onNavigateToNext,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = strings.nextArticle,
-                            )
-                        }
-                    }
-                }
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
         }
     }
@@ -401,135 +285,85 @@ fun ReaderModeFloatingToolbar(
     }
 }
 
+/**
+ * Previous and next stay at the ends, with the bookmark and the menu in the middle. Where that doesn't fit, the
+ * buttons next to them move to the top of the menu: first the stats, then Joey, then the browser.
+ */
 @Composable
-private fun OverflowToolbarLayout(
+private fun RibbonLayout(
+    previousAction: ToolbarAction,
     leadingActions: ImmutableList<ToolbarAction>,
+    bookmarkAction: ToolbarAction?,
+    menuActions: ImmutableList<ToolbarAction>,
     trailingActions: ImmutableList<ToolbarAction>,
+    nextAction: ToolbarAction,
     isContentVisible: Boolean,
-    showOverflowMenu: Boolean,
-    onShowOverflowMenu: (Boolean) -> Unit,
-    moreOptionsLabel: String,
     fillAvailableWidth: Boolean,
     modifier: Modifier = Modifier,
-    fixedContent: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(modifier) { constraints ->
-        // Measure a sample IconButton to get standard item dimensions
-        val samplePlaceable = subcompose("sample") {
-            IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, null) }
-        }.first().measure(constraints.copy(minWidth = 0))
-        val itemWidth = samplePlaceable.width
+    BoxWithConstraints(modifier) {
+        val freeSlots = (maxWidth / LocalMinimumInteractiveComponentSize.current).toInt() - FIXED_BUTTONS
+        val visibleLeading = leadingActions.take(freeSlots.coerceAtLeast(0))
+        val visibleTrailing = trailingActions.takeLast((freeSlots - visibleLeading.size).coerceAtLeast(0))
+        val allMenuActions = leadingActions.drop(visibleLeading.size) +
+            trailingActions.dropLast(visibleTrailing.size) + menuActions
 
-        val fixedCount = 2 // prev + next
-        val fixedWidth = fixedCount * itemWidth
-
-        val allActions = leadingActions + trailingActions
-        val availableForActions = if (constraints.hasBoundedWidth) {
-            constraints.maxWidth - fixedWidth
-        } else {
-            Int.MAX_VALUE
-        }
-        val maxActionSlots = when {
-            availableForActions == Int.MAX_VALUE -> allActions.size
-            itemWidth <= 0 -> 0
-            else -> (availableForActions / itemWidth).coerceAtLeast(0)
-        }
-
-        val needsOverflow = allActions.size > maxActionSlots
-        val visibleCount = if (needsOverflow) {
-            (maxActionSlots - 1).coerceAtLeast(0)
-        } else {
-            allActions.size
-        }
-
-        // Split visible count: leading first, then trailing fills remaining
-        val visibleLeading = minOf(visibleCount, leadingActions.size)
-        val visibleTrailing = (visibleCount - visibleLeading).coerceIn(0, trailingActions.size)
-        val overflowActions = leadingActions.drop(visibleLeading) + trailingActions.drop(visibleTrailing)
-
-        val contentPlaceable = subcompose("content") {
-            Row(
-                modifier = if (fillAvailableWidth) Modifier.fillMaxWidth() else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (fillAvailableWidth) Arrangement.SpaceBetween else Arrangement.Start,
+        Row(
+            modifier = if (fillAvailableWidth) Modifier.fillMaxWidth() else Modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (fillAvailableWidth) Arrangement.SpaceBetween else Arrangement.Start,
+        ) {
+            ToolbarActionButton(previousAction)
+            AnimatedVisibility(
+                visible = isContentVisible,
+                enter = fadeIn() + expandHorizontally(),
+                exit = shrinkHorizontally() + fadeOut(),
             ) {
-                AnimatedVisibility(
-                    visible = isContentVisible && visibleLeading > 0,
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = shrinkHorizontally() + fadeOut(),
-                ) {
-                    Row {
-                        leadingActions.take(visibleLeading).forEach { action ->
-                            ToolbarActionButton(action)
-                        }
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    fixedContent()
-                }
-
-                AnimatedVisibility(
-                    visible = isContentVisible && (visibleTrailing > 0 || needsOverflow),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = shrinkHorizontally() + fadeOut(),
-                ) {
-                    Row {
-                        trailingActions.take(visibleTrailing).forEach { action ->
-                            ToolbarActionButton(action)
-                        }
-
-                        if (needsOverflow) {
-                            Box {
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = TooltipAnchorPosition.Above,
-                                    ),
-                                    state = rememberTooltipState(),
-                                    tooltip = {
-                                        PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
-                                            Text(moreOptionsLabel)
-                                        }
-                                    },
-                                ) {
-                                    IconButton(
-                                        modifier = Modifier.testTag(ReaderModeE2eIds.MORE_MENU_BUTTON),
-                                        onClick = { onShowOverflowMenu(true) },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.MoreVert,
-                                            contentDescription = moreOptionsLabel,
-                                        )
-                                    }
-                                }
-                                DropdownMenu(
-                                    modifier = Modifier.exposeTestTagsAsResourceIds(),
-                                    expanded = showOverflowMenu,
-                                    onDismissRequest = { onShowOverflowMenu(false) },
-                                    shape = MaterialTheme.shapes.large,
-                                ) {
-                                    overflowActions.forEach { action ->
-                                        ToolbarActionMenuItem(
-                                            action = action,
-                                            onClick = {
-                                                action.onClick()
-                                                onShowOverflowMenu(false)
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                Row {
+                    visibleLeading.forEach { ToolbarActionButton(it) }
+                    bookmarkAction?.let { ToolbarActionButton(it) }
+                    if (allMenuActions.isNotEmpty()) RibbonMenu(allMenuActions)
+                    visibleTrailing.forEach { ToolbarActionButton(it) }
                 }
             }
-        }.first().measure(constraints.copy(minWidth = 0))
-
-        layout(contentPlaceable.width, contentPlaceable.height) {
-            contentPlaceable.placeRelative(0, 0)
+            ToolbarActionButton(nextAction)
         }
     }
 }
+
+@Composable
+private fun RibbonMenu(actions: List<ToolbarAction>) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        ToolbarActionButton(
+            ToolbarAction(
+                icon = Icons.Default.Menu,
+                label = LocalFeedFlowStrings.current.moreOptionsButtonContentDescription,
+                testTag = ReaderModeE2eIds.MORE_MENU_BUTTON,
+                onClick = { isOpen = true },
+            ),
+        )
+        DropdownMenu(
+            modifier = Modifier.exposeTestTagsAsResourceIds(),
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = MaterialTheme.shapes.large,
+        ) {
+            actions.forEach { action ->
+                ToolbarActionMenuItem(
+                    action = action,
+                    onClick = {
+                        action.onClick()
+                        isOpen = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Previous, bookmark, menu and next. */
+private const val FIXED_BUTTONS = 4
 
 @Composable
 private fun ToolbarActionButton(
@@ -548,36 +382,15 @@ private fun ToolbarActionButton(
         },
         modifier = modifier,
     ) {
-        val isSelected = action.isSelected
-        if (isSelected != null) {
-            FilledIconToggleButton(
-                checked = isSelected,
-                onCheckedChange = { action.onClick() },
-                modifier = action.testTagModifier(),
-                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = action.label,
-                )
-            }
-        } else {
-            IconButton(
-                enabled = action.enabled,
-                modifier = action.testTagModifier(),
-                onClick = action.onClick,
-            ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = action.label,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        IconButton(
+            enabled = action.enabled,
+            modifier = action.testTagModifier(),
+            onClick = action.onClick,
+        ) {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = action.label,
+            )
         }
     }
 }
@@ -622,17 +435,95 @@ private fun Modifier.toolbarTooltipE2eTag(): Modifier =
 private fun readerToolbarShape(hasAudio: Boolean): Shape =
     if (hasAudio) RoundedCornerShape(28.dp) else FloatingToolbarDefaults.ContainerShape
 
-private fun MutableList<ToolbarAction>.addWallabagAction(
-    canSave: Boolean,
+private fun browserActions(
+    url: String?,
+    strings: FeedFlowStrings,
+    onClick: (String) -> Unit,
+): ImmutableList<ToolbarAction> = listOfNotNull(url).map {
+    ToolbarAction(
+        icon = Icons.Default.Language,
+        label = strings.readerModeBrowserButtonContentDescription,
+        testTag = ReaderModeE2eIds.BROWSER_BUTTON,
+        onClick = { onClick(it) },
+    )
+}.toImmutableList()
+
+private fun statsAction(strings: FeedFlowStrings, onClick: () -> Unit) = ToolbarAction(
+    icon = Icons.Default.BarChart,
+    label = strings.readingStatsTitle,
+    testTag = ReaderModeE2eIds.STATS_BUTTON,
+    onClick = onClick,
+)
+
+private fun joeyActions(
+    url: String?,
+    icon: ImageVector,
+    strings: FeedFlowStrings,
+    onClick: (String) -> Unit,
+): ImmutableList<ToolbarAction> = listOfNotNull(url).map {
+    ToolbarAction(
+        icon = icon,
+        label = strings.readerModeSaveToJoey,
+        testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+        onClick = { onClick(it) },
+    )
+}.toImmutableList()
+
+private fun bookmarkAction(
+    id: String?,
+    isBookmarked: Boolean,
+    strings: FeedFlowStrings,
+    onBookmarkClick: (FeedItemId, Boolean) -> Unit,
+): ToolbarAction? = id?.let {
+    ToolbarAction(
+        icon = if (isBookmarked) BookmarkOffIcon else BookmarkIcon,
+        label = if (isBookmarked) strings.menuRemoveFromBookmark else strings.menuAddToBookmark,
+        testTag = ReaderModeE2eIds.BOOKMARK_BUTTON,
+        onClick = { onBookmarkClick(FeedItemId(id), !isBookmarked) },
+    )
+}
+
+private fun MutableList<ToolbarAction>.addShareAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(ToolbarAction(icon = Icons.Default.Share, label = strings.menuShare, onClick = onClick))
+}
+
+private fun MutableList<ToolbarAction>.addCommentsAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(
+        ToolbarAction(
+            icon = Icons.AutoMirrored.Filled.Comment,
+            label = strings.readerModeCommentsButtonContentDescription,
+            onClick = onClick,
+        ),
+    )
+}
+
+private fun MutableList<ToolbarAction>.addArchiveAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(ToolbarAction(icon = Icons.Default.LockOpen, label = strings.readerModeArchiveButton, onClick = onClick))
+}
+
+private fun MutableList<ToolbarAction>.addTextSettingsAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(
+        ToolbarAction(
+            icon = Icons.Outlined.TextFields,
+            label = strings.readerModeTextSettings,
+            testTag = ReaderModeE2eIds.FONT_SIZE_BUTTON,
+            onClick = onClick,
+        ),
+    )
+}
+
+private fun MutableList<ToolbarAction>.addContentSourceAction(
+    article: ReaderModeData,
     strings: FeedFlowStrings,
     onClick: () -> Unit,
 ) {
-    if (canSave) {
+    if (article.canToggleContentSource) {
         add(
             ToolbarAction(
-                icon = Icons.Default.MoveToInbox,
-                label = strings.readerModeSaveToWallabag,
-                testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+                icon = Icons.Default.RssFeed,
+                label = strings.readerContentSourceFeed,
+                testTag = ReaderModeE2eIds.CONTENT_SOURCE_BUTTON,
+                isSelected = article.shownContentSource == ShownContentSource.FEED,
                 onClick = onClick,
             ),
         )

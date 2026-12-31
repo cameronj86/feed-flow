@@ -6,6 +6,7 @@ import android.webkit.WebView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
+import com.prof18.feedflow.shared.domain.readingstats.ReadingViewport
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +20,10 @@ import org.robolectric.Shadows.shadowOf
 class ReaderPageTest {
     private var now = 10_000L
     private val webView = TallWebView(ApplicationProvider.getApplicationContext())
-    private val page = ReaderPage(now = { now }).apply { attach(webView) }
+    private val page = ReaderPage(now = { now }).apply {
+        attach(webView)
+        onLaidOut()
+    }
 
     @Test
     fun `zones match Joey`() {
@@ -53,21 +57,42 @@ class ReaderPageTest {
     }
 
     @Test
-    fun `the footer shows what is left`() {
+    fun `the footer shows how much is read and the time left`() {
         page.updateProgress()
         assertEquals(0f, page.progress)
 
         webView.scrollTo(0, 750)
         page.onScrolled()
         assertEquals(0.25f, page.progress)
-        assertEquals(75, percentLeft(0.25f))
-        assertEquals(1, percentLeft(0.999f))
-        assertEquals(0, percentLeft(1f))
+        assertEquals(0, percentRead(0f))
+        assertEquals(25, percentRead(0.25f))
+        assertEquals(99, percentRead(0.999f))
+        assertEquals(100, percentRead(1f))
 
         assertEquals(6, minutesLeft(progress = 0.25f, words = 1_600))
         assertEquals(1, minutesLeft(progress = 0.99f, words = 1_600))
         assertEquals(null, minutesLeft(progress = 1f, words = 1_600))
         assertEquals(null, minutesLeft(progress = 0f, words = 20))
+    }
+
+    @Test
+    fun `the next article doesn't look read while it loads`() {
+        webView.scrollTo(0, 3_000)
+        page.onScrolled()
+        assertEquals(1f, page.progress)
+
+        // Emptying the page scrolls it to the top
+        page.onLoading()
+        webView.contentHeightCss = 0
+        webView.scrollTo(0, 0)
+        page.onScrolled()
+        assertEquals(null, page.progress)
+        assertEquals(null, page.readingViewport())
+
+        webView.contentHeightCss = TallWebView.CONTENT_HEIGHT
+        page.onLaidOut()
+        assertEquals(0f, page.progress)
+        assertEquals(ReadingViewport(top = 0.0, bottom = 0.25, articleHeight = 4_000.0), page.readingViewport())
     }
 
     @Test
@@ -146,7 +171,9 @@ internal class TallWebView(context: Context) : WebView(context) {
         bottom = HEIGHT
     }
 
-    override fun getContentHeight(): Int = CONTENT_HEIGHT
+    var contentHeightCss = CONTENT_HEIGHT
+
+    override fun getContentHeight(): Int = contentHeightCss
 
     @Deprecated("Deprecated in Java")
     override fun getScale(): Float = 1f
