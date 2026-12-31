@@ -88,6 +88,27 @@ internal class ScrollReadTracker {
     }
 }
 
+/**
+ * Unread articles between the first and the last visible one. Resolved by ID, so a snapshot of a list that
+ * is no longer shown gives nothing.
+ */
+internal fun unreadItemsOnScreen(
+    visibleItems: List<VisibleFeedItem>,
+    feedItems: List<FeedItem>,
+    excludedFeedSourceIds: Set<String>,
+): Set<FeedItemId> {
+    val visibleIds = visibleItems.mapTo(mutableSetOf()) { it.id }
+    val firstPosition = feedItems.indexOfFirst { it.id in visibleIds }
+    if (firstPosition == -1) {
+        return emptySet()
+    }
+    val lastPosition = feedItems.indexOfLast { it.id in visibleIds }
+    return feedItems
+        .subList(firstPosition, lastPosition + 1)
+        .filter { !it.isRead && it.feedSource.id !in excludedFeedSourceIds }
+        .mapTo(mutableSetOf()) { FeedItemId(it.id) }
+}
+
 internal data class ScrollReadListShapeKey(
     val showReadArticlesTimeline: Boolean,
     val hideReadItems: Boolean,
