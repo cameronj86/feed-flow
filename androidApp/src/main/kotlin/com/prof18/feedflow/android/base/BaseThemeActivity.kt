@@ -21,6 +21,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.prof18.feedflow.android.readermode.LocalSaveToJoey
+import com.prof18.feedflow.android.readermode.rememberSaveToJoey
 import com.prof18.feedflow.android.ui.theme.FeedFlowTheme
 import com.prof18.feedflow.android.ui.utils.LocalReduceMotion
 import com.prof18.feedflow.android.ui.utils.ProvideFeedFlowStrings
@@ -107,6 +109,7 @@ abstract class BaseThemeActivity : ComponentActivity() {
                 ProvideFeedFlowStrings(lyricist) {
                     CompositionLocalProvider(
                         LocalReduceMotion provides reduceMotionEnabled,
+                        LocalSaveToJoey provides rememberSaveToJoey(),
                         LocalLayoutDirection provides if (forceEnglishEnabled) {
                             LayoutDirection.Ltr
                         } else {

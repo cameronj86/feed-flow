@@ -617,7 +617,6 @@ private fun getCoreModule(appConfig: AppConfig) = module {
         ChangeFeedCategoryViewModel(
             categoryRepository = get(),
             feedSourcesRepository = get(),
-            feedStateRepository = get(),
         )
     }
 

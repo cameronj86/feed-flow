@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.prof18.feedflow.android.ui.utils.LocalReduceMotion
+import com.prof18.feedflow.android.ui.utils.ignoreStrayTouches
 import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeState
@@ -114,7 +115,11 @@ internal fun ReaderGestureLayout(
             .clipToBounds()
             .onSizeChanged { swipe.width = it.width }
             .then(
-                if (readerModeState is ReaderModeState.Success) Modifier.readerGestures(listener) else Modifier,
+                if (readerModeState is ReaderModeState.Success) {
+                    Modifier.ignoreStrayTouches(ignoreOtherFingers = false).readerGestures(listener)
+                } else {
+                    Modifier
+                },
             ),
     ) {
         Box(modifier = Modifier.graphicsLayer { translationX = swipe.offset }) {

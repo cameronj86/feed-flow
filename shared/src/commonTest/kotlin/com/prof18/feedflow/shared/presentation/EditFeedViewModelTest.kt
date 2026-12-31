@@ -3,6 +3,7 @@ package com.prof18.feedflow.shared.presentation
 import app.cash.turbine.test
 import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.CategoryId
+import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.FeedSourceCategory
 import com.prof18.feedflow.core.model.FeedSourceSettings
@@ -11,10 +12,12 @@ import com.prof18.feedflow.core.model.YouTubeOptionsState
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
 import com.prof18.feedflow.shared.data.SettingsRepository
+import com.prof18.feedflow.shared.domain.feed.FeedStateRepository
 import com.prof18.feedflow.shared.domain.model.FeedEditedState
 import com.prof18.feedflow.shared.domain.model.SyncPeriod
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.TestDispatcherProvider.testDispatcher
+import com.prof18.feedflow.shared.test.buildFeedItem
 import com.prof18.feedflow.shared.test.generators.FeedSourceGenerator
 import com.prof18.feedflow.shared.test.toParsedFeedSource
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,6 +34,7 @@ class EditFeedViewModelTest : KoinTestBase() {
     private val viewModel: EditFeedViewModel by inject()
     private val databaseHelper: DatabaseHelper by inject()
     private val networkSettings: NetworkSettings by inject()
+    private val feedStateRepository: FeedStateRepository by inject()
     private val settingsRepository: SettingsRepository by inject()
 
     @Test
@@ -167,6 +171,34 @@ class EditFeedViewModelTest : KoinTestBase() {
         assertTrue(updatedFeedSource.isPinned)
         assertTrue(updatedFeedSource.isNotificationEnabled)
         assertTrue(updatedFeedSource.isHideImagesEnabled)
+    }
+
+    @Test
+    fun `editing a feed does not drop read articles from the list`() = runTest {
+        val feedSource = createFeedSource(id = "source-in-list", title = "In list")
+        insertFeedSource(feedSource)
+        databaseHelper.insertFeedItems(
+            listOf(
+                buildFeedItem(id = "read", title = "read", pubDateMillis = 2, source = feedSource),
+                buildFeedItem(id = "unread", title = "unread", pubDateMillis = 1, source = feedSource),
+            ),
+            lastSyncTimestamp = 0,
+        )
+        feedStateRepository.getFeeds()
+        databaseHelper.markAsRead(listOf(FeedItemId("read")))
+
+        viewModel.loadFeedToEdit(feedSource)
+        advanceUntilIdle()
+        viewModel.updateArticleOpenMode(ArticleOpenMode.FULL_ARTICLE)
+        advanceUntilIdle()
+        viewModel.updateFeedNameTextFieldValue("Renamed")
+        viewModel.editFeed()
+        advanceUntilIdle()
+
+        val items = feedStateRepository.feedState.value
+        assertEquals(listOf("read", "unread"), items.map { it.id })
+        assertTrue(items.all { it.feedSource.title == "Renamed" })
+        assertTrue(items.all { it.feedSource.articleOpenMode == ArticleOpenMode.FULL_ARTICLE })
     }
 
     @Test

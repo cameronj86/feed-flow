@@ -345,9 +345,10 @@ class FeedSourceListViewModelTest : KoinTestBase() {
         val feedItem = createFeedItem(id = "item-1", title = "Item Title", feedSource = feedSource)
         insertFeedSources(databaseHelper, feedSource)
         databaseHelper.insertFeedItems(listOf(feedItem), lastSyncTimestamp = 0)
+        feedStateRepository.getFeeds()
 
         feedStateRepository.feedState.test {
-            assertTrue(awaitItem().isEmpty())
+            assertEquals("Old Name", awaitItem().first().feedSource.title)
 
             viewModel.updateFeedName(feedSource, "New Name")
             advanceUntilIdle()

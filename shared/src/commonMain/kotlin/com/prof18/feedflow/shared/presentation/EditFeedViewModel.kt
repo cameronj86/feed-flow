@@ -409,7 +409,7 @@ class EditFeedViewModel internal constructor(
             val original = originalFeedSource?.takeIf { it.id == feedSourceId } ?: return@withLock
             if (saved) {
                 originalFeedSource = original.withPreferences(settings)
-                feedStateRepository.getFeeds()
+                feedStateRepository.onFeedSourceEdited(previous = original)
             } else {
                 // Roll back only when no newer switch change is waiting for the lock
                 feedSourceSettingsMutableState.update {

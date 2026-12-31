@@ -40,6 +40,10 @@ SELECT feed_item.image_url, feed_source.logo_url
 FROM feed_item INNER JOIN feed_source ON feed_item.feed_source_id = feed_source.url_hash
 WHERE feed_item.url_hash = :urlHash;
 
+selectFeedItemImageUrls:
+SELECT url_hash, image_url FROM feed_item
+WHERE feed_source_id = :feedSourceId AND image_url IS NOT NULL;
+
 countFeedItems:
 SELECT COUNT(*) FROM feed_item;
 

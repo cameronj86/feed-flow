@@ -1,5 +1,6 @@
 package com.prof18.feedflow.shared.domain.feed
 
+import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedOrder
 import com.prof18.feedflow.core.model.FeedSource
@@ -15,6 +16,7 @@ import org.koin.test.inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FeedStateRepositoryTest : KoinTestBase() {
@@ -222,6 +224,101 @@ class FeedStateRepositoryTest : KoinTestBase() {
 
         assertEquals(0, repository.pendingNewArticlesState.value)
         assertTrue(repository.setFeedListAwayFromTop(false))
+    }
+
+    @Test
+    fun `editing a feed keeps read articles and loaded pages in place`() = runTest(testDispatcher) {
+        val source = createSource("source-1")
+        val otherSource = createSource("source-2")
+        insertSources(source, otherSource)
+        repeat(60) { insertItem("item-$it", it.toLong(), if (it % 2 == 0) source else otherSource) }
+        repository.getFeeds()
+        repository.loadMoreFeeds()
+        databaseHelper.markAsRead(repository.feedState.value.take(20).map { FeedItemId(it.id) })
+        repository.setFeedListAwayFromTop(true)
+        val idsBefore = repository.feedState.value.map { it.id }
+        val versionBefore = repository.feedListVersion.value
+
+        savePreferences(source.copy(articleOpenMode = ArticleOpenMode.FULL_ARTICLE))
+        repository.onFeedSourceEdited(previous = source)
+
+        val items = repository.feedState.value
+        assertEquals(60, idsBefore.size)
+        assertEquals(idsBefore, items.map { it.id })
+        assertEquals(versionBefore, repository.feedListVersion.value)
+        assertTrue(
+            items.all {
+                val isEdited = it.feedSource.id == source.id
+                (it.feedSource.articleOpenMode == ArticleOpenMode.FULL_ARTICLE) == isEdited
+            },
+        )
+        assertFalse(repository.setFeedListAwayFromTop(false))
+    }
+
+    @Test
+    fun `editing the hide images setting updates loaded articles both ways`() = runTest(testDispatcher) {
+        val source = createSource("source-1")
+        insertSources(source)
+        databaseHelper.insertFeedItems(
+            listOf(
+                buildFeedItem(id = "item", title = "item", pubDateMillis = 1, source = source)
+                    .copy(imageUrl = "https://example.com/image.jpg"),
+            ),
+            lastSyncTimestamp = 0,
+        )
+        repository.getFeeds()
+
+        val withoutImages = source.copy(isHideImagesEnabled = true)
+        savePreferences(withoutImages)
+        repository.onFeedSourceEdited(previous = source)
+        assertNull(repository.feedState.value.single().imageUrl)
+
+        savePreferences(source)
+        repository.onFeedSourceEdited(previous = withoutImages)
+        assertEquals("https://example.com/image.jpg", repository.feedState.value.single().imageUrl)
+    }
+
+    @Test
+    fun `hiding a feed from a scrolled timeline waits for the return to the top`() = runTest(testDispatcher) {
+        val source = createSource("source-1")
+        val otherSource = createSource("source-2")
+        insertSources(source, otherSource)
+        insertItem("hidden", 2, source)
+        insertItem("other", 1, otherSource)
+        repository.getFeeds()
+        repository.setFeedListAwayFromTop(true)
+
+        savePreferences(source.copy(isHiddenFromTimeline = true))
+        repository.onFeedSourceEdited(previous = source)
+
+        assertEquals(listOf("hidden", "other"), repository.feedState.value.map { it.id })
+        assertTrue(repository.setFeedListAwayFromTop(false))
+    }
+
+    @Test
+    fun `hiding a feed at the top of the timeline removes its articles`() = runTest(testDispatcher) {
+        val source = createSource("source-1")
+        val otherSource = createSource("source-2")
+        insertSources(source, otherSource)
+        insertItem("hidden", 2, source)
+        insertItem("other", 1, otherSource)
+        repository.getFeeds()
+
+        savePreferences(source.copy(isHiddenFromTimeline = true))
+        repository.onFeedSourceEdited(previous = source)
+
+        assertEquals(listOf("other"), repository.feedState.value.map { it.id })
+    }
+
+    private suspend fun savePreferences(source: FeedSource) {
+        databaseHelper.insertFeedSourcePreference(
+            feedSourceId = source.id,
+            articleOpenMode = source.articleOpenMode,
+            isHidden = source.isHiddenFromTimeline,
+            isPinned = source.isPinned,
+            isNotificationEnabled = source.isNotificationEnabled,
+            isHideImagesEnabled = source.isHideImagesEnabled,
+        )
     }
 
     private suspend fun insertSources(vararg sources: FeedSource) {
