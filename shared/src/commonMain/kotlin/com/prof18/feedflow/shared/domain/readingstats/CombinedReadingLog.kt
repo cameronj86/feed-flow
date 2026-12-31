@@ -1,0 +1,50 @@
+package com.prof18.feedflow.shared.domain.readingstats
+
+/** Whose reading the stats page shows. */
+enum class ReadingSource { JOEY, FEEDFLOW, ALL }
+
+/** The finished articles and the sessions of one [ReadingSource]. */
+internal class CombinedReadingLog(val sessions: List<LoggedSession>, val finished: List<LoggedEvent>)
+
+/**
+ * Every app keeps its own time and words. An article counts once, for the app in which it was finished first,
+ * so [ReadingSource.JOEY] and [ReadingSource.FEEDFLOW] always add up to [ReadingSource.ALL].
+ */
+internal fun List<ReadingHistory>.combine(source: ReadingSource): CombinedReadingLog {
+    // An app can be in more than one file with the same sessions, such as after an export by hand
+    val sessions = flatMap { log -> log.sessions.map { Entry(log.source, log.keyOf(it.url, it.articleId), it) } }
+        .distinctBy { Triple(it.app, it.key, it.value.startedAt) }
+    val wordsRead = sessions.groupBy { it.key }.mapValues { (_, list) -> list.sumOf { it.value.wordsRead } }
+
+    val finished = flatMap { log -> log.events.map { Entry(log.source, log.keyOf(it.url, it.articleId), it) } }
+        .sortedBy { it.value.happenedAt }
+        .groupBy { it.key }
+        .mapNotNull { (key, events) ->
+            val words = wordsRead[key] ?: return@mapNotNull null
+            events.groupBy { it.app }.values
+                .mapNotNull { it.firstRead() }
+                // In Joey, articles can be marked as read without reading them
+                .filter { words >= it.value.words * MIN_WORDS_READ }
+                .minByOrNull { it.value.happenedAt }
+        }
+
+    fun isIncluded(entry: Entry<*>) = source == ReadingSource.ALL || entry.app == source
+    return CombinedReadingLog(
+        sessions = sessions.filter(::isIncluded).map { it.value },
+        finished = finished.filter(::isIncluded).map { it.value },
+    )
+}
+
+private class Entry<T>(val app: ReadingSource, val key: String, val value: T)
+
+private val ReadingHistory.source: ReadingSource
+    get() = if (app == ReadingHistory.APP_FEEDFLOW) ReadingSource.FEEDFLOW else ReadingSource.JOEY
+
+private fun ReadingHistory.keyOf(url: String?, articleId: String?): String = articleKey(url) ?: "$app:$articleId"
+
+/** Marking an article as unread takes back that it was read before. Expects the events of one app, in order. */
+private fun List<Entry<LoggedEvent>>.firstRead(): Entry<LoggedEvent>? =
+    drop(indexOfLast { it.value.type == LoggedEvent.UNREAD } + 1).firstOrNull { it.value.type == LoggedEvent.READ }
+
+/** The part of an article's words that Joey asks for, FeedFlow only logs articles that are well above it. */
+private const val MIN_WORDS_READ = 0.1

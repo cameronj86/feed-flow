@@ -4,7 +4,9 @@ import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
+import com.prof18.feedflow.readinglog.db.Article_event
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
+import com.prof18.feedflow.readinglog.db.Reading_session
 import io.ktor.http.parseUrl
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +23,7 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 /**
- * What was read and when. It never leaves the device.
+ * What was read and when. It only leaves the app as a file in the [SharedReadingFolder], if one was chosen.
  * Writes run in the background, in order; a failed write is logged and never disturbs reading.
  */
 class ReadingLog internal constructor(
@@ -29,6 +31,7 @@ class ReadingLog internal constructor(
     /** Must run one task at a time, so tasks take the lock in the order they were started. */
     private val dispatcher: CoroutineDispatcher,
     private val databaseHelper: DatabaseHelper,
+    private val sharedLogs: SharedReadingLogs,
     private val clock: Clock,
     private val logger: Logger,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -50,24 +53,41 @@ class ReadingLog internal constructor(
         save = ::save,
     )
 
-    internal suspend fun getReport(
+    /** @param source only makes a difference with a shared folder */
+    internal suspend fun getStats(
+        source: ReadingSource,
         period: StatsPeriod,
         offset: Int,
         firstDayOfWeek: Int,
         timeZone: TimeZone = timeZone(),
-    ): ReadingStatsReport = withContext(dispatcher) {
-        val (sessions, finished) = mutex.withLock {
-            queries.selectSessions().executeAsList() to queries.selectEvents(EVENT_READ).executeAsList()
-        }
-        createReadingStatsReport(
-            sessions = sessions,
-            finished = finished,
+    ): ReadingStats = withContext(dispatcher) {
+        val others = sharedLogs.readOthers()
+        val usedSource = if (others.status == null) ReadingSource.FEEDFLOW else source
+        val report = createReadingStatsReport(
+            log = (listOf(getHistory(device = null)) + others.histories).combine(usedSource),
             period = period,
             offset = offset,
             firstDayOfWeek = firstDayOfWeek,
             now = clock.now(),
             timeZone = timeZone,
         )
+        ReadingStats(report, usedSource, others.status)
+    }
+
+    /** Also runs after every session. */
+    internal suspend fun writeToSharedFolder() = sharedLogs.write(::getHistory)
+
+    private suspend fun getHistory(device: String?): ReadingHistory = withContext(dispatcher) {
+        mutex.withLock {
+            ReadingHistory(
+                version = ReadingHistory.VERSION,
+                exportedAt = clock.now().toEpochMilliseconds(),
+                app = ReadingHistory.APP_FEEDFLOW,
+                device = device,
+                sessions = queries.selectAllSessions().executeAsList().map { it.toLoggedSession() },
+                events = queries.selectAllEvents().executeAsList().map { it.toLoggedEvent() },
+            )
+        }
     }
 
     suspend fun countArticlesToday(): Int = countArticlesSince { today -> today }
@@ -80,7 +100,7 @@ class ReadingLog internal constructor(
     private suspend fun countArticlesSince(firstDay: (today: LocalDate) -> LocalDate): Int = withContext(dispatcher) {
         val since = firstDay(clock.now().toLocalDateTime(timeZone()).date).atStartOfDayIn(timeZone())
         mutex.withLock {
-            queries.countEventsSince(EVENT_READ, since.toEpochMilliseconds()).executeAsOne().toInt()
+            queries.countEventsSince(LoggedEvent.READ, since.toEpochMilliseconds()).executeAsOne().toInt()
         }
     }
 
@@ -92,6 +112,7 @@ class ReadingLog internal constructor(
             } catch (e: Exception) {
                 logger.e(e) { "Couldn't save a reading session" }
             }
+            writeToSharedFolder()
         }
     }
 
@@ -122,9 +143,9 @@ class ReadingLog internal constructor(
             // The position alone isn't enough: all of a short article can be on the screen right away
             val isRead = words > 0 && tracker.maxProgress >= READ_PROGRESS &&
                 queries.countWordsRead(id).executeAsOne() >= words * READ_WORDS
-            if (isRead && !queries.hasEvent(id, EVENT_READ).executeAsOne()) {
+            if (isRead && !queries.hasEvent(id, LoggedEvent.READ).executeAsOne()) {
                 queries.insertEvent(
-                    type = EVENT_READ,
+                    type = LoggedEvent.READ,
                     happened_at = clock.now().toEpochMilliseconds(),
                     progress = tracker.maxProgress,
                     article_id = id,
@@ -142,10 +163,44 @@ class ReadingLog internal constructor(
     private fun String.siteName(): String? = parseUrl(this)?.host?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
 
     private companion object {
-        const val EVENT_READ = "READ"
-
         /** An article counts as read when its end was reached and at least half of its words were read. */
         const val READ_PROGRESS = 0.85
         const val READ_WORDS = 0.5
     }
 }
+
+/** Everything the stats page shows. */
+data class ReadingStats(
+    val report: ReadingStatsReport,
+    val source: ReadingSource,
+    /** Null if there is no shared folder. */
+    val sharedStatus: SharedReadingStatus?,
+)
+
+private fun Reading_session.toLoggedSession() = LoggedSession(
+    startedAt = started_at,
+    activeMs = active_ms,
+    wordsRead = words_read,
+    startProgress = start_progress,
+    endProgress = end_progress,
+    articleId = article_id,
+    url = url,
+    title = title,
+    domain = domain,
+    feed = feed,
+    tags = tags,
+    words = words,
+)
+
+private fun Article_event.toLoggedEvent() = LoggedEvent(
+    type = type,
+    happenedAt = happened_at,
+    progress = progress,
+    articleId = article_id,
+    url = url,
+    title = title,
+    domain = domain,
+    feed = feed,
+    tags = tags,
+    words = words,
+)

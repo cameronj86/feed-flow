@@ -1,6 +1,8 @@
 package com.prof18.feedflow.android.readingstats
 
 internal object ReadingStatsE2eIds {
+    const val SOURCE = "reading_stats_source"
+    const val CHOOSE_FOLDER = "reading_stats_choose_folder"
     const val CONTENT = "reading_stats_content"
     const val EMPTY = "reading_stats_empty"
     const val AMOUNT = "reading_stats_amount"

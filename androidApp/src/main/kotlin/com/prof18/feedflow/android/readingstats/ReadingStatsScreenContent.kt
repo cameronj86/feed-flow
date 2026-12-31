@@ -49,7 +49,10 @@ import com.prof18.feedflow.i18n.FeedFlowStrings
 import com.prof18.feedflow.shared.domain.readingstats.LongestArticle
 import com.prof18.feedflow.shared.domain.readingstats.ReadingCount
 import com.prof18.feedflow.shared.domain.readingstats.ReadingDay
+import com.prof18.feedflow.shared.domain.readingstats.ReadingSource
+import com.prof18.feedflow.shared.domain.readingstats.ReadingStats
 import com.prof18.feedflow.shared.domain.readingstats.ReadingStatsReport
+import com.prof18.feedflow.shared.domain.readingstats.SharedReadingStatus
 import com.prof18.feedflow.shared.domain.readingstats.StatsPeriod
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -64,11 +67,14 @@ import java.util.Locale
 
 @Composable
 internal fun ReadingStatsScreenContent(
-    report: ReadingStatsReport?,
+    stats: ReadingStats?,
     navigateBack: () -> Unit,
     onPeriodSelected: (StatsPeriod) -> Unit,
     onEarlierClick: () -> Unit,
     onLaterClick: () -> Unit,
+    onSourceSelected: (ReadingSource) -> Unit,
+    onChooseFolderClick: () -> Unit,
+    onStopSharingClick: () -> Unit,
 ) {
     val strings = LocalFeedFlowStrings.current
     Scaffold(
@@ -86,7 +92,7 @@ internal fun ReadingStatsScreenContent(
             )
         },
     ) { padding ->
-        if (report == null) return@Scaffold
+        val report = stats?.report ?: return@Scaffold
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val isWide = maxWidth >= 600.dp
             Column(
@@ -100,10 +106,17 @@ internal fun ReadingStatsScreenContent(
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(32.dp),
             ) {
-                PeriodSelector(report, onPeriodSelected, onEarlierClick, onLaterClick)
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                    PeriodSelector(report, onPeriodSelected, onEarlierClick, onLaterClick)
+                    if (stats.sharedStatus != null) ReadingSourceSelector(stats.source, onSourceSelected)
+                }
                 if (report.since == null) {
                     Text(
-                        text = strings.readingStatsEmpty,
+                        text = if (stats.source == ReadingSource.JOEY) {
+                            strings.readingStatsEmptyJoey
+                        } else {
+                            strings.readingStatsEmpty
+                        },
                         modifier = Modifier.testTag(ReadingStatsE2eIds.EMPTY),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -111,6 +124,8 @@ internal fun ReadingStatsScreenContent(
                 } else {
                     ReadingStatsSections(report, isWide)
                 }
+                HorizontalDivider()
+                SharedReadingSection(stats.sharedStatus, onChooseFolderClick, onStopSharingClick)
             }
         }
     }
@@ -402,12 +417,12 @@ private fun ColumnScope.Categories(categories: ImmutableList<ReadingCount>) {
 }
 
 @Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) {
+internal fun Note(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,
@@ -466,15 +481,29 @@ private fun ReadingStatsScreenPreview() {
     PreviewHelper {
         Box {
             ReadingStatsScreenContent(
-                report = previewReadingStatsReport,
+                stats = previewReadingStats,
                 navigateBack = {},
                 onPeriodSelected = {},
                 onEarlierClick = {},
                 onLaterClick = {},
+                onSourceSelected = {},
+                onChooseFolderClick = {},
+                onStopSharingClick = {},
             )
         }
     }
 }
+
+internal val previewReadingStats: ReadingStats
+    get() = ReadingStats(
+        report = previewReadingStatsReport,
+        source = ReadingSource.ALL,
+        sharedStatus = SharedReadingStatus(
+            folder = "Sync/cross-devices/db",
+            isAvailable = true,
+            files = listOf("feedflow-phone-1a2b3c.json", "joey-tablet.json"),
+        ),
+    )
 
 @Suppress("MagicNumber")
 internal val previewReadingStatsReport: ReadingStatsReport = run {

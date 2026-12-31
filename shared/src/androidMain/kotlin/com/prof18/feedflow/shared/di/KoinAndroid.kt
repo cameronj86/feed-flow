@@ -38,7 +38,10 @@ import com.prof18.feedflow.shared.domain.network.NetworkConnectivity
 import com.prof18.feedflow.shared.domain.opml.OpmlFeedHandler
 import com.prof18.feedflow.shared.domain.opml.OpmlFeedHandlerAndroid
 import com.prof18.feedflow.shared.domain.parser.JvmFeedItemContentFileHandler
+import com.prof18.feedflow.shared.domain.readingstats.AndroidSharedReadingFolder
 import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
+import com.prof18.feedflow.shared.domain.readingstats.SharedReadingFolder
+import com.prof18.feedflow.shared.domain.readingstats.SharedReadingLogs
 import com.prof18.feedflow.shared.domain.recovery.CapturedFeedParser
 import com.prof18.feedflow.shared.domain.recovery.WebsiteIdentityProvider
 import com.prof18.feedflow.shared.domain.recovery.WebsiteSessionHttp
@@ -236,11 +239,23 @@ internal actual fun getPlatformModule(appEnvironment: AppEnvironment): Module = 
         )
     }
 
+    single<SharedReadingFolder> {
+        AndroidSharedReadingFolder(
+            context = get(),
+            settingsRepository = get(),
+            dispatcherProvider = get(),
+        )
+    }
+
     single {
         ReadingLog(
             driver = createReadingLogDriver(context = get()),
             dispatcher = Dispatchers.IO.limitedParallelism(1),
             databaseHelper = get(),
+            sharedLogs = SharedReadingLogs(
+                folder = get(),
+                logger = getWith("SharedReadingLogs"),
+            ),
             clock = get(),
             logger = getWith("ReadingLog"),
         )
@@ -249,6 +264,8 @@ internal actual fun getPlatformModule(appEnvironment: AppEnvironment): Module = 
     viewModel {
         ReadingStatsViewModel(
             readingLog = get(),
+            folder = get(),
+            settingsRepository = get(),
             firstDayOfWeek = { WeekFields.of(Locale.getDefault()).firstDayOfWeek.value },
         )
     }
