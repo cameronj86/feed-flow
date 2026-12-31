@@ -330,9 +330,8 @@ internal class FeedSourcesRepository(
                     isNotificationEnabled = newFeedSource.isNotificationEnabled,
                     isHideImagesEnabled = newFeedSource.isHideImagesEnabled,
                 )
-                feedStateRepository.getFeeds()
             }
-            return when (accountsRepository.getCurrentSyncAccount()) {
+            val state = when (accountsRepository.getCurrentSyncAccount()) {
                 SyncAccounts.FRESH_RSS, SyncAccounts.MINIFLUX, SyncAccounts.BAZQUX ->
                     editFeedSourceForFreshRss(newFeedSource, originalFeedSource)
                 SyncAccounts.FEEDBIN -> editFeedSourceForFeedbin(newFeedSource, originalFeedSource)
@@ -342,6 +341,9 @@ internal class FeedSourcesRepository(
                 SyncAccounts.ICLOUD,
                 -> editFeedSourceForLocalAccount(newFeedSource, originalFeedSource)
             }
+            // Also after a failed edit: the preferences are already saved.
+            feedStateRepository.onFeedSourceEdited(previous = originalFeedSource ?: newFeedSource)
+            state
         }
     }
 
