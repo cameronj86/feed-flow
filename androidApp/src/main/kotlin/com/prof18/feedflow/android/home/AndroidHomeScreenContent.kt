@@ -305,6 +305,7 @@ fun AndroidHomeScreenContent(
                                             shareMenuLabel = shareBehavior.shareLinkTitle,
                                             currentFeedFilter = displayState.currentFeedFilter,
                                             swipeActions = displayState.swipeActions,
+                                            isDoubleTapToBookmarkEnabled = displayState.isDoubleTapToBookmarkEnabled,
                                             requestMoreItems = feedListActions.requestNewData,
                                             onGridArrangementChanged = { isGridArrangement = it },
                                             onFeedItemClick = { feedInfo ->

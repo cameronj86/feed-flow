@@ -60,10 +60,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.prof18.feedflow.android.ui.home.components.list.FeedItemContainer
-import com.prof18.feedflow.android.ui.home.components.list.FeedItemView
 import com.prof18.feedflow.android.ui.home.components.list.FeedListItem
 import com.prof18.feedflow.android.ui.home.components.list.FeedListMaxContentWidth
+import com.prof18.feedflow.android.ui.home.components.list.gridCellWidth
+import com.prof18.feedflow.android.ui.home.components.list.rowSwipeThreshold
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.ConditionalAnimatedVisibility
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
@@ -116,6 +116,7 @@ fun SearchScreenContent(
     onOpenInBrowser: (FeedItemUrlInfo) -> Unit,
     modifier: Modifier = Modifier,
     isGridLayoutEnabled: Boolean = true,
+    isDoubleTapToBookmarkEnabled: Boolean = false,
     feedItemDisplaySettings: FeedItemDisplaySettings = FeedItemDisplaySettings(),
     snackbarHost: @Composable () -> Unit = {
     },
@@ -189,6 +190,14 @@ fun SearchScreenContent(
                     itemFeedLayout.supportsSearchGridArrangement() &&
                     maxWidth >= itemFeedLayout.searchGridMinContentWidth()
 
+                val swipeThreshold = if (isGridArrangement) {
+                    rowSwipeThreshold(
+                        gridCellWidth(maxWidth - SearchGridContentPadding * 2, itemFeedLayout.searchGridMinCellWidth()),
+                    )
+                } else {
+                    rowSwipeThreshold(maxWidth)
+                }
+
                 RevealSearchResultEffect(
                     revealArticleId = revealArticleId,
                     searchState = searchState,
@@ -208,12 +217,16 @@ fun SearchScreenContent(
                         verticalArrangement = Arrangement.spacedBy(Spacing.regular),
                     ) {
                         gridItemsIndexed(searchState.items) { _, item ->
-                            SearchFeedItem(
+                            FeedListItem(
                                 item = item,
-                                feedFontSizes = feedFontSizes,
+                                feedFontSize = feedFontSizes,
                                 feedLayout = itemFeedLayout,
                                 isGridCell = true,
-                                currentFeedFilter = currentFeedFilter,
+                                swipeActions = swipeActions,
+                                swipeThreshold = swipeThreshold,
+                                isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
+                                onOpenInBrowser = onOpenInBrowser,
+                                currentFeedFilter = currentFeedFilter ?: FeedFilter.Timeline,
                                 shareCommentsMenuLabel = shareCommentsMenuLabel,
                                 shareMenuLabel = shareMenuLabel,
                                 onFeedItemClick = onFeedItemClick,
@@ -257,6 +270,8 @@ fun SearchScreenContent(
                                         shareCommentsMenuLabel = shareCommentsMenuLabel,
                                         shareMenuLabel = shareMenuLabel,
                                         swipeActions = swipeActions,
+                                        swipeThreshold = swipeThreshold,
+                                        isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
                                         onFeedItemClick = onFeedItemClick,
                                         onOpenInBrowser = onOpenInBrowser,
                                         onBookmarkClick = onBookmarkClick,
@@ -280,51 +295,6 @@ fun SearchScreenContent(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchFeedItem(
-    item: com.prof18.feedflow.core.model.FeedItem,
-    feedFontSizes: FeedFontSizes,
-    feedLayout: FeedLayout,
-    currentFeedFilter: FeedFilter?,
-    shareCommentsMenuLabel: String,
-    shareMenuLabel: String,
-    onFeedItemClick: (FeedItemUrlInfo) -> Unit,
-    onBookmarkClick: (FeedItemId, Boolean) -> Unit,
-    onReadStatusClick: (FeedItemId, Boolean) -> Unit,
-    onCommentClick: (FeedItemUrlInfo) -> Unit,
-    onOpenFeedSettings: (com.prof18.feedflow.core.model.FeedSource) -> Unit,
-    onOpenFeedWebsite: (String) -> Unit,
-    onShareClick: (FeedItemUrlTitle) -> Unit,
-    onMarkAllAboveAsRead: (String) -> Unit,
-    onMarkAllBelowAsRead: (String) -> Unit,
-    feedItemDisplaySettings: FeedItemDisplaySettings,
-    isGridCell: Boolean = false,
-) {
-    FeedItemContainer(
-        feedLayout = feedLayout,
-        isGridCell = isGridCell,
-    ) {
-        FeedItemView(
-            feedItem = item,
-            feedFontSize = feedFontSizes,
-            shareCommentsMenuLabel = shareCommentsMenuLabel,
-            shareMenuLabel = shareMenuLabel,
-            onFeedItemClick = onFeedItemClick,
-            onBookmarkClick = onBookmarkClick,
-            onReadStatusClick = onReadStatusClick,
-            onCommentClick = onCommentClick,
-            onOpenFeedSettings = onOpenFeedSettings,
-            onOpenFeedWebsite = onOpenFeedWebsite,
-            feedLayout = feedLayout,
-            currentFeedFilter = currentFeedFilter ?: FeedFilter.Timeline,
-            onShareClick = onShareClick,
-            onMarkAllAboveAsRead = onMarkAllAboveAsRead,
-            onMarkAllBelowAsRead = onMarkAllBelowAsRead,
-            feedItemDisplaySettings = feedItemDisplaySettings,
-        )
     }
 }
 

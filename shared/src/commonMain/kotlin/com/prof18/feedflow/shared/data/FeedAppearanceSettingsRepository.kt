@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 
 class FeedAppearanceSettingsRepository(
     private val settings: Settings,
+    private val defaultSwipeAction: SwipeActionType = SwipeActionType.NONE,
 ) {
     private val swipeActionsMutableFlow = MutableStateFlow(
         SwipeActions(
@@ -26,6 +27,9 @@ class FeedAppearanceSettingsRepository(
         ),
     )
     val swipeActions: StateFlow<SwipeActions> = swipeActionsMutableFlow.asStateFlow()
+
+    private val doubleTapToBookmarkEnabledMutableFlow = MutableStateFlow(getDoubleTapToBookmarkEnabled())
+    val isDoubleTapToBookmarkEnabled: StateFlow<Boolean> = doubleTapToBookmarkEnabledMutableFlow.asStateFlow()
 
     private val feedLayoutMutableFlow = MutableStateFlow(getFeedLayout())
     val feedLayout: StateFlow<FeedLayout> = feedLayoutMutableFlow.asStateFlow()
@@ -119,7 +123,7 @@ class FeedAppearanceSettingsRepository(
             SwipeDirection.LEFT -> FeedAppearanceSettingsFields.LEFT_SWIPE_ACTION.name
             SwipeDirection.RIGHT -> FeedAppearanceSettingsFields.RIGHT_SWIPE_ACTION.name
         }
-        return settings.getString(fieldName, SwipeActionType.NONE.name)
+        return settings.getString(fieldName, defaultSwipeAction.name)
             .let { SwipeActionType.valueOf(it) }
     }
 
@@ -137,6 +141,14 @@ class FeedAppearanceSettingsRepository(
             }
         }
     }
+
+    fun setDoubleTapToBookmarkEnabled(isEnabled: Boolean) {
+        settings[FeedAppearanceSettingsFields.DOUBLE_TAP_TO_BOOKMARK.name] = isEnabled
+        doubleTapToBookmarkEnabledMutableFlow.update { isEnabled }
+    }
+
+    private fun getDoubleTapToBookmarkEnabled(): Boolean =
+        settings.getBoolean(FeedAppearanceSettingsFields.DOUBLE_TAP_TO_BOOKMARK.name, true)
 
     fun getDateFormat(): DateFormat =
         settings.getString(FeedAppearanceSettingsFields.DATE_FORMAT.name, DateFormat.NORMAL.name)
@@ -228,6 +240,7 @@ private enum class FeedAppearanceSettingsFields {
     HIDE_DATE,
     LEFT_SWIPE_ACTION,
     RIGHT_SWIPE_ACTION,
+    DOUBLE_TAP_TO_BOOKMARK,
     DATE_FORMAT,
     TIME_FORMAT,
     FEED_LAYOUT,

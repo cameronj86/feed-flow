@@ -3,11 +3,13 @@ title: "Can I swipe to mark articles as read or move between articles?"
 weight: 170
 ---
 
-Yes. Swipe actions are off until you choose them: in **Settings → Feed list → Gestures**, pick an action for **Swipe left** and **Swipe right**: **Mark as read or unread**, **Add or remove bookmark**, or **Open in browser**. Choose **None** to turn a direction off again.
+Yes. In the Android article list, swiping a row either way marks it as read or unread. On the other platforms, swipe actions are off until you choose them. To change them, in **Settings → Feed list → Gestures**, pick an action for **Swipe left** and **Swipe right**: **Mark as read or unread**, **Add or remove bookmark**, or **Open in browser**. Choose **None** to turn a direction off again.
 
-Swipe actions work in the list layout. When the feed list shows articles in a grid, for example on a tablet or in landscape, swiping is off; long-press an article to mark it as read or unread or to bookmark it.
+On Android, a swipe counts once it covers about a third of the row, so scrolling doesn't trigger it. You can also double-tap an article to add or remove its bookmark. To open articles slightly faster, turn off **Double-tap to bookmark** in the same place.
 
-On mobile, swiping right from the edge opens the sidebar, unless you've set a swipe action for that direction.
+On iOS, swipe actions work in the list layout. When the feed list shows articles in a grid, for example on a tablet or in landscape, swiping is off; long-press an article to mark it as read or unread or to bookmark it.
+
+On mobile, swiping right from the edge opens the sidebar, unless that direction has a swipe action. On Android it has one by default: set **Swipe right** to **None** to open the sidebar with a swipe.
 
 In the reader, use the previous and next buttons to move between articles without going back to the list.
 

@@ -7,6 +7,7 @@ import co.touchlab.kermit.StaticConfig
 import com.prof18.feedflow.core.domain.DateFormatter
 import com.prof18.feedflow.core.domain.FeedSourceLogoRetriever
 import com.prof18.feedflow.core.domain.HtmlParser
+import com.prof18.feedflow.core.model.SwipeActionType
 import com.prof18.feedflow.core.utils.AppConfig
 import com.prof18.feedflow.core.utils.AppEnvironment
 import com.prof18.feedflow.core.utils.DispatcherProvider
@@ -56,6 +57,7 @@ import com.prof18.feedflow.shared.domain.feedsync.FeedSyncRepository
 import com.prof18.feedflow.shared.domain.feedsync.FeedSyncer
 import com.prof18.feedflow.shared.domain.feedsync.PendingCloudChangesManager
 import com.prof18.feedflow.shared.domain.mappers.RssChannelMapper
+import com.prof18.feedflow.shared.domain.model.CurrentOS
 import com.prof18.feedflow.shared.domain.notification.ArticleNotificationRepository
 import com.prof18.feedflow.shared.domain.notification.NotificationRefreshEnabler
 import com.prof18.feedflow.shared.domain.notification.ReadNotificationResolver
@@ -390,6 +392,11 @@ private fun getCoreModule(appConfig: AppConfig) = module {
     single {
         FeedAppearanceSettingsRepository(
             settings = get(),
+            defaultSwipeAction = if (get<CurrentOS>() == CurrentOS.Android) {
+                SwipeActionType.TOGGLE_READ_STATUS
+            } else {
+                SwipeActionType.NONE
+            },
         )
     }
 

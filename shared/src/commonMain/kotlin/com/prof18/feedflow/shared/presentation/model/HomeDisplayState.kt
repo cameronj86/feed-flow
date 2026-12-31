@@ -31,6 +31,7 @@ data class HomeDisplayState(
     /** Another feed was selected and its first page is not loaded yet: not the same as an empty feed. */
     val isSwitchingFeed: Boolean = false,
     val switchId: Int = 0,
+    val isDoubleTapToBookmarkEnabled: Boolean = false,
 )
 
 @Stable

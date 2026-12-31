@@ -1,0 +1,29 @@
+appId: com.prof18.feedflow.debug
+---
+- launchApp
+- openLink: feedflow://e2e/reset-and-seed?profile=swipe-actions
+- extendedWaitUntil:
+    visible:
+      id: e2e_seed_complete
+    timeout: 30000
+- tapOn:
+    id: e2e_open_app
+- assertVisible:
+    id: article_row_e2e_article_newest_unread
+- doubleTapOn:
+    id: article_row_e2e_article_newest_unread
+    delay: 80
+- waitForAnimationToEnd
+# Still in the list, so the double tap didn't open the article.
+- tapOn:
+    id: drawer_menu_button
+- tapOn:
+    id: drawer_bookmarks
+- assertVisible: "E2E Newest Unread Article.*"
+# A single tap still opens it.
+- tapOn:
+    id: article_row_e2e_article_newest_unread
+- extendedWaitUntil:
+    notVisible:
+      id: drawer_menu_button
+    timeout: 10000
