@@ -279,11 +279,12 @@ class ReadingLogTest : KoinTestBase() {
     fun `links, saves and reading speed are reported for the period`() = runTest(testDispatcher) {
         insertFeed("feed", items = listOf("b"))
         now = at("2026-11-30T12:00")
-        readingLog.addLink(article("a", words = 100))
+        readingLog.addLink(article("a", words = 100), link = "https://example.org")
         now = at("2026-12-30T12:00")
         folder.choose("Sync/db")
         val article = article("b", words = 400)
-        readingLog.addLink(article)
+        readingLog.addLink(article, link = "https://example.org/news.ycombinator.com")
+        readingLog.addLink(article, link = "https://news.ycombinator.com/item?id=1")
         readingLog.addSave(article.id)
         read(article, minutes = 2)
         read(article("c", words = 500), minutes = 1)
@@ -291,14 +292,15 @@ class ReadingLogTest : KoinTestBase() {
         val month = report(StatsPeriod.MONTH)
         assertEquals(ComparedCount(count = 1, articles = 2), month.links)
         assertEquals(ComparedCount(count = 1, articles = 2), month.saves)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.hackerNews)
         assertEquals(300, month.wordsPerMinute)
         assertEquals(ComparedCount(count = 2, articles = 2), report(StatsPeriod.YEAR).links)
         assertNull(report(StatsPeriod.MONTH, offset = -1).wordsPerMinute)
 
         val events = ReadingHistory.fromJson(folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)).events
-        assertEquals(listOf("LINK", "LINK", "SAVE", "READ", "READ"), events.map { it.type })
-        assertEquals("https://www.example.com/b", events[2].url)
-        assertEquals("Title of feed", events[2].feed)
+        assertEquals(listOf("LINK", "LINK", "HN_COMMENTS", "SAVE", "READ", "READ"), events.map { it.type })
+        assertEquals("https://www.example.com/b", events[3].url)
+        assertEquals("Title of feed", events[3].feed)
     }
 
     @Test

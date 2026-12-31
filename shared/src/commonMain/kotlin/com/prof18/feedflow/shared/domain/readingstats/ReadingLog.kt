@@ -134,12 +134,12 @@ class ReadingLog internal constructor(
     }
 
     /** For every page opened from the reader. */
-    fun addLink(article: ReaderModeData) {
+    fun addLink(article: ReaderModeData, link: String) {
         val now = clock.now().toEpochMilliseconds()
         save {
             insertEvent(
                 article = article,
-                type = LoggedEvent.LINK,
+                type = if (link.siteName() == HACKER_NEWS) LoggedEvent.HN_COMMENTS else LoggedEvent.LINK,
                 happenedAt = now,
                 progress = null,
                 category = databaseHelper.getFeedItemCategory(article.id.id),
@@ -248,6 +248,8 @@ class ReadingLog internal constructor(
         /** An article counts as read when its end was reached and at least half of its words were read. */
         const val READ_PROGRESS = 0.85
         const val READ_WORDS = 0.5
+
+        const val HACKER_NEWS = "news.ycombinator.com"
     }
 }
 

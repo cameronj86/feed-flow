@@ -40,6 +40,8 @@ data class ReadingStatsReport(
     val sites: ImmutableList<ReadingCount>,
     val categories: ImmutableList<ReadingCount>,
     val links: ComparedCount,
+    /** Hacker News comments opened, which aren't in [links]. */
+    val hackerNews: ComparedCount,
     /** Articles saved to Wallabag. */
     val saves: ComparedCount,
     /** Null with less than a minute of reading. */
@@ -120,6 +122,7 @@ internal fun createReadingStatsReport(
         sites = articles.map { it.domain.orEmpty().removePrefix("www.") }.countByName(limit = MAX_SITES),
         categories = articles.flatMap { it.tags.orEmpty().lines() }.countByName(limit = MAX_CATEGORIES),
         links = count(log.links),
+        hackerNews = count(log.hackerNews),
         saves = count(log.saves),
         wordsPerMinute = if (activeMs < MINUTE_MS) null else (words * MINUTE_MS / activeMs).toInt(),
     )

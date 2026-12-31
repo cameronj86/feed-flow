@@ -125,6 +125,19 @@ class CombinedReadingLogTest {
         assertEquals(emptyList(), listOf(joey(joeySessions, joeyReads)).combine(ReadingSource.ALL).links.finished)
     }
 
+    @Test
+    fun `Hacker News is counted apart from links, from its own first time`() {
+        val events = listOf(read("a", at = 1), read("b", at = 3), event("b", LoggedEvent.LINK, at = 1))
+        val comments = event("b", LoggedEvent.HN_COMMENTS, at = 2)
+        val log = listOf(feedFlow(listOf(session("a", at = 1), session("b", at = 1)), events + comments))
+            .combine(ReadingSource.ALL)
+
+        assertEquals(listOf(2L), log.hackerNews.events.map { it.happenedAt })
+        assertEquals(listOf(3L), log.hackerNews.finished.map { it.happenedAt })
+        assertEquals(listOf(1L), log.links.events.map { it.happenedAt })
+        assertEquals(listOf(1L, 3L), log.links.finished.map { it.happenedAt })
+    }
+
     private fun save(article: String, at: Long) = event(article, LoggedEvent.SAVE, at)
 
     private fun List<ReadingHistory>.finished(source: ReadingSource) = combine(source).finished.map { it.happenedAt }

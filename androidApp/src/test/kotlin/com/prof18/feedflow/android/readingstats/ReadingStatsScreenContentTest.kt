@@ -87,6 +87,7 @@ class ReadingStatsScreenContentTest {
         setContent(
             previewReadingStatsReport.copy(
                 links = ComparedCount(count = 25, articles = 10),
+                hackerNews = ComparedCount(count = 0, articles = 10),
                 saves = ComparedCount(count = 3, articles = 30),
             ),
         )
@@ -100,6 +101,7 @@ class ReadingStatsScreenContentTest {
         setContent(
             previewReadingStatsReport.copy(
                 links = ComparedCount(count = 2, articles = 0),
+                hackerNews = ComparedCount(count = 0, articles = 10),
                 saves = ComparedCount(count = 50, articles = 51),
                 wordsPerMinute = null,
             ),
@@ -111,11 +113,22 @@ class ReadingStatsScreenContentTest {
     }
 
     @Test
-    fun savesAreHiddenForJoey() {
+    fun linksAreNamedApartFromHackerNews() {
+        setContent(previewReadingStatsReport)
+
+        listOf("Shared with Joey", "Hacker News comments", "Other outgoing links").forEach { name ->
+            compose.onNodeWithText(name).assertExists()
+        }
+    }
+
+    @Test
+    fun whatOnlyFeedFlowCountsIsHiddenForJoey() {
         setContent(previewReadingStatsReport, source = ReadingSource.JOEY)
 
         compose.onNodeWithText(EnFeedFlowStrings.readingStatsLinksOpened).assertExists()
         compose.onNodeWithText(EnFeedFlowStrings.readingStatsSaved).assertDoesNotExist()
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsHackerNews).assertDoesNotExist()
+        compose.onNodeWithText(EnFeedFlowStrings.readingStatsOtherLinks).assertDoesNotExist()
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -211,7 +212,7 @@ private fun ReadingStatsSections(stats: ReadingStats, isWide: Boolean, onFeedCli
         )
         HorizontalDivider()
     }
-    Habits(report, stats.source)
+    Habits(report, stats.source, isWide)
     HorizontalDivider()
     if (stats.unreadFeeds.isNotEmpty()) {
         UnreadFeeds(stats.unreadFeeds, onFeedClick)
@@ -384,31 +385,37 @@ private fun ColumnScope.MostInADay(report: ReadingStatsReport) {
 
 /** What is done with articles, and how fast they are read. */
 @Composable
-private fun Habits(report: ReadingStatsReport, source: ReadingSource) {
+private fun Habits(report: ReadingStatsReport, source: ReadingSource, isWide: Boolean) {
     val strings = LocalFeedFlowStrings.current
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.regular)) {
-        Column(Modifier.weight(1f)) {
-            Note(strings.readingStatsLinksOpened)
-            Text(number(report.links.count), style = MaterialTheme.typography.headlineMedium)
-            strings.perArticle(report.links)?.let { Note(it) }
+    val habits = buildList {
+        // Only FeedFlow counts the first two, so in Joey there is nothing for the links to be other than
+        val isJoey = source == ReadingSource.JOEY
+        if (!isJoey) {
+            add(Habit(strings.readingStatsSaved, report.saves.count, strings.perArticle(report.saves)))
+            add(Habit(strings.readingStatsHackerNews, report.hackerNews.count, strings.perArticle(report.hackerNews)))
         }
-        // Joey's articles are in Wallabag already
-        if (source != ReadingSource.JOEY) {
-            Column(Modifier.weight(1f)) {
-                Note(strings.readingStatsSaved)
-                Text(number(report.saves.count), style = MaterialTheme.typography.headlineMedium)
-                strings.perArticle(report.saves)?.let { Note(it) }
-            }
-        }
-        report.wordsPerMinute?.let { wordsPerMinute ->
-            Column(Modifier.weight(1f)) {
-                Note(strings.readingStatsSpeed)
-                Text(number(wordsPerMinute), style = MaterialTheme.typography.headlineMedium)
-                Note(strings.readingStatsWordsPerMinute)
+        val links = if (isJoey) strings.readingStatsLinksOpened else strings.readingStatsOtherLinks
+        add(Habit(links, report.links.count, strings.perArticle(report.links)))
+        report.wordsPerMinute?.let { add(Habit(strings.readingStatsSpeed, it, strings.readingStatsWordsPerMinute)) }
+    }
+    val columns = if (isWide) habits.size else 2
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        habits.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.regular)) {
+                row.forEach { habit ->
+                    Column(Modifier.weight(1f)) {
+                        Note(habit.name)
+                        Text(number(habit.count), style = MaterialTheme.typography.headlineMedium)
+                        habit.note?.let { Note(it) }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
+
+private class Habit(val name: String, val count: Int, val note: String?)
 
 /** The way around that has no numbers below one: "1 for every 10 articles", but "2.5 per article". */
 private fun FeedFlowStrings.perArticle(compared: ComparedCount): String? {
@@ -638,6 +645,7 @@ internal val previewReadingStatsReport: ReadingStatsReport = run {
             ReadingCount("Long reads", 41),
         ),
         links = ComparedCount(count = 870, articles = 348),
+        hackerNews = ComparedCount(count = 116, articles = 348),
         saves = ComparedCount(count = 35, articles = 348),
         wordsPerMinute = 144,
     )
