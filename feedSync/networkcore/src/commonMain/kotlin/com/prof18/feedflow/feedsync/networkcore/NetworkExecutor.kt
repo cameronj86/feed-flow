@@ -48,10 +48,9 @@ suspend inline fun <reified A> executeNetwork(
     }
 }
 
-fun Throwable.toNetworkFailure(): Failure = when {
-    isUntrustedCertificateError() -> NetworkFailure.UntrustedCertificate
-    this is IOException -> NetworkFailure.NoConnection
+fun Throwable.toNetworkFailure(): Failure = untrustedCertificateFailure() ?: when (this) {
+    is IOException -> NetworkFailure.NoConnection
     else -> Unhandled(this)
 }
 
-internal expect fun Throwable.isUntrustedCertificateError(): Boolean
+internal expect fun Throwable.untrustedCertificateFailure(): NetworkFailure.UntrustedCertificate?

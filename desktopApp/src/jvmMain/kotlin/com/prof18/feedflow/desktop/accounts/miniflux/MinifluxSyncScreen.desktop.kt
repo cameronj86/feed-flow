@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.prof18.feedflow.core.model.AccountConnectionUiState
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.desktop.accounts.AccountLoading
 import com.prof18.feedflow.desktop.accounts.AccountScreen
@@ -45,6 +46,7 @@ internal fun MinifluxSyncScreen(
             isLoginLoading = isLoginLoading,
             hasLocalSubscriptions = hasLocalSubscriptions,
             onLogin = { serverUrl, username, password -> viewModel.login(username, password, serverUrl.orEmpty()) },
+            onTrustCertificate = viewModel::trustCertificate,
             onDisconnect = viewModel::disconnect,
         )
     }
@@ -57,6 +59,7 @@ internal fun MinifluxAccountContent(
     isLoginLoading: Boolean,
     hasLocalSubscriptions: Boolean,
     onLogin: (String?, String, String) -> Unit,
+    onTrustCertificate: (ServerCertificate) -> Unit,
     onDisconnect: () -> Unit,
 ) {
     val strings = LocalFeedFlowStrings.current
@@ -82,6 +85,7 @@ internal fun MinifluxAccountContent(
                     errorMessage = credentialsState.connectionError,
                     errorRevision = credentialsState.connectionErrorRevision,
                     credentialsState = credentialsState,
+                    onTrustCertificate = onTrustCertificate,
                     onLogin = { serverUrl, username, password ->
                         credentialsState.connectionError = null
                         credentialsState.connectionErrorField = null

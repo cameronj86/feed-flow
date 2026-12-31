@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.desktop.testing.AccountE2eIds
 import com.prof18.feedflow.desktop.ui.LocalFeedFlowStrings
 import com.prof18.feedflow.desktop.ui.components.ConfirmationDialog
@@ -63,6 +65,7 @@ internal fun CredentialsForm(
     errorMessage: String? = null,
     errorRevision: Int = 0,
     credentialsState: CredentialsState? = null,
+    onTrustCertificate: ((ServerCertificate) -> Unit)? = null,
 ) {
     val strings = LocalFeedFlowStrings.current
     val fallbackState = remember { CredentialsState() }
@@ -117,6 +120,35 @@ internal fun CredentialsForm(
             destructive = true,
         )
     }
+    val untrustedCertificate = state.untrustedCertificate
+    if (onTrustCertificate != null && untrustedCertificate != null) {
+        CertificateTrustDialog(
+            certificate = untrustedCertificate,
+            onTrust = {
+                onTrustCertificate(untrustedCertificate)
+                submit()
+            },
+            onDismiss = { state.untrustedCertificate = null },
+        )
+    }
+}
+
+@Composable
+private fun CertificateTrustDialog(certificate: ServerCertificate, onTrust: () -> Unit, onDismiss: () -> Unit) {
+    val strings = LocalFeedFlowStrings.current
+    ConfirmationDialog(
+        title = strings.serverCertificateTrustTitle,
+        message = strings.serverCertificateTrustMessage(
+            certificate.server,
+            certificate.issuedTo,
+            certificate.sha256Fingerprint,
+        ),
+        onConfirm = onTrust,
+        onDismiss = onDismiss,
+        confirmLabel = strings.serverCertificateTrustButton,
+        destructive = true,
+        size = DpSize(width = 480.dp, height = 340.dp),
+    )
 }
 
 @Composable

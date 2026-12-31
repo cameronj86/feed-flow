@@ -39,6 +39,7 @@ internal fun ConfirmationDialog(
     onDismiss: () -> Unit,
     confirmLabel: String,
     destructive: Boolean = false,
+    size: DpSize = CONFIRMATION_DIALOG_SIZE,
 ) {
     var settled by remember { mutableStateOf(false) }
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -49,7 +50,7 @@ internal fun ConfirmationDialog(
             latestDismiss()
         }
     }
-    Dialog(title = title, onCloseRequest = dismiss, size = CONFIRMATION_DIALOG_SIZE, alertStyle = true) {
+    Dialog(title = title, onCloseRequest = dismiss, size = size, alertStyle = true) {
         ConfirmationContent(
             title = title,
             message = message,

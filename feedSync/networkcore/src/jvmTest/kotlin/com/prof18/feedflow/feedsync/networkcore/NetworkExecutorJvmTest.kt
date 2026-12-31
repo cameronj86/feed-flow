@@ -37,6 +37,6 @@ class NetworkExecutorJvmTest {
 
         val result = executeNetwork<String> { throw handshakeFailure }
 
-        assertEquals(DataResult.Error(NetworkFailure.UntrustedCertificate), result)
+        assertEquals(DataResult.Error(NetworkFailure.UntrustedCertificate()), result)
     }
 }

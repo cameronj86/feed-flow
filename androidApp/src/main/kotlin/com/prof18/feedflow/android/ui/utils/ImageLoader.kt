@@ -9,6 +9,7 @@ import coil3.network.httpHeaders
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
+import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
 import okio.Path.Companion.toPath
 
 private val imageAcceptHeaderInterceptor = Interceptor { chain ->
@@ -30,10 +31,12 @@ private val imageAcceptHeaderInterceptor = Interceptor { chain ->
 fun coilImageLoader(
     context: PlatformContext,
     debug: Boolean,
+    networkSettings: NetworkSettings,
 ): ImageLoader {
     return ImageLoader.Builder(context)
         .components {
             add(imageAcceptHeaderInterceptor)
+            add(TrustedServerImageFetcherFactory(networkSettings))
             add(SvgDecoder.Factory())
         }
         .memoryCache {

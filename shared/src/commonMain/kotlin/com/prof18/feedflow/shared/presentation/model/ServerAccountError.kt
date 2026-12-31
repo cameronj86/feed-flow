@@ -4,6 +4,7 @@ import com.prof18.feedflow.core.model.BazquxLoginFailure
 import com.prof18.feedflow.core.model.DataNotFound
 import com.prof18.feedflow.core.model.Failure
 import com.prof18.feedflow.core.model.NetworkFailure
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.i18n.FeedFlowStrings
 
@@ -18,11 +19,15 @@ sealed class ServerAccountError {
     data class Sync(override val failure: Failure) : ServerAccountError()
 }
 
+/** The certificate the user can review and trust, when that is why the login failed. */
+fun ServerAccountError.Login.untrustedCertificate(): ServerCertificate? =
+    (failure as? NetworkFailure.UntrustedCertificate)?.certificate
+
 enum class ServerLoginField { ServerUrl, Credentials }
 
 internal fun Failure.loginField(account: SyncAccounts): ServerLoginField? = when (this) {
     NetworkFailure.Unauthorised -> ServerLoginField.Credentials
-    DataNotFound, NetworkFailure.NoConnection, NetworkFailure.UntrustedCertificate ->
+    DataNotFound, NetworkFailure.NoConnection, is NetworkFailure.UntrustedCertificate ->
         ServerLoginField.ServerUrl.takeIf { account.hasServerUrl() }
     else -> null
 }
@@ -30,9 +35,15 @@ internal fun Failure.loginField(account: SyncAccounts): ServerLoginField? = when
 fun FeedFlowStrings.serverAccountErrorMessage(
     error: ServerAccountError,
     account: SyncAccounts,
-): String = when (error.failure) {
+): String = when (val failure = error.failure) {
     NetworkFailure.Unauthorised -> wrongCredentialsErrorMessage
-    NetworkFailure.UntrustedCertificate -> serverCertificateErrorMessage
+    is NetworkFailure.UntrustedCertificate ->
+        // The forms with a server URL offer to trust the certificate
+        if (failure.certificate != null && account.hasServerUrl()) {
+            serverCertificateNotTrustedMessage
+        } else {
+            serverCertificateErrorMessage
+        }
     NetworkFailure.NoConnection ->
         // After the login there is no URL field left to check
         if (error is ServerAccountError.Login && account.hasServerUrl()) {
