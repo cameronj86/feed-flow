@@ -89,7 +89,8 @@ android {
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // Without a key the build stays unsigned, to be signed on another machine
+            signingConfig = signingConfigs.getByName("release").takeIf { local.containsKey("storeFile") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -266,7 +267,18 @@ play {
     track.set("internal")
 }
 
+// The fork's own build (docs/DISTRIBUTION.md). Its ID is permanent: Android installs any other one as a new app.
+val personalApplicationId = "app.rssreader.personal"
+
 androidComponents {
+    onVariants(selector().withFlavor("version" to "fdroid").withBuildType("release")) { variant ->
+        variant.applicationId.set(personalApplicationId)
+        // Minutes, because seconds would get close to Android's limit for version codes
+        val commitMinutes = providers.exec { commandLine("git", "log", "-1", "--format=%ct") }
+            .standardOutput.asText.map { it.trim().toInt() / 60 }
+        variant.outputs.forEach { it.versionCode.set(commitMinutes) }
+    }
+
     onVariants { variant ->
         val name = variant.name.replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()

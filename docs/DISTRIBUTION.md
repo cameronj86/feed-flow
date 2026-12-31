@@ -8,6 +8,13 @@ CI signs releases from repository secrets. For a signed release on a local machi
 
 If `FEEDFLOW_SIGNING_ITEM` is unset in an agent shell, read it with `zsh -ic 'printf %s "$FEEDFLOW_SIGNING_ITEM"'`; stop and ask if it is still empty. Verify the bundle with `jarsigner -verify` before using it.
 
+## Personal Android build
+
+This fork's own install is the `fdroid` release build with the ID `app.rssreader.personal`, so it sits beside the official app and the `.debug` test builds. The `fdroid` flavor leaves out Firebase, TelemetryDeck, RevenueCat and Google Drive sync. The ID and the signing key must never change: Android would refuse the update, and only a new install without the old data is left.
+
+1. Build it from an up-to-date `main` with `./gradlew --quiet --console=plain :androidApp:assembleFdroidRelease`. Without `storeFile` in `keystore.properties`, the APK is unsigned: `androidApp/build/outputs/apk/fdroid/release/androidApp-fdroid-release-unsigned.apk`. The version code is the time of the last commit in minutes, so a build from a later commit always installs over an earlier one.
+2. Sign it on the machine that holds the key with `tools/signing/sign-personal-build.sh <unsigned.apk>`. The first run creates the key. Neither the key nor its password belongs in the repository, in CI or in an agent's environment.
+
 ## Google Play listing
 
 To read the live Google Play listing locally, run `gplay metadata pull --package com.prof18.feedflow --dir "$(mktemp -d)"` (PollyGlot/google-play-cli; the service account is in the macOS Keychain and no key file is kept on disk). CI still publishes through Gradle Play Publisher with the `PLAY_CONFIG` secret.
