@@ -56,6 +56,7 @@ internal fun SearchScreen(
     val feedItemDisplaySettings by viewModel.feedItemDisplaySettings.collectAsStateWithLifecycle()
     val searchRequestState by viewModel.searchRequestState.collectAsStateWithLifecycle()
     val swipeActions by viewModel.swipeActions.collectAsStateWithLifecycle()
+    val isDoubleTapToBookmarkEnabled by viewModel.isDoubleTapToBookmarkEnabled.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
 
@@ -159,6 +160,7 @@ internal fun SearchScreen(
             browserManager.openUrlWithFavoriteBrowser(url, context)
         },
         swipeActions = swipeActions,
+        isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
         onOpenInBrowser = { urlInfo ->
             val mode = BrowserResolver.browserActionMode(
                 feedMode = urlInfo.articleOpenMode,

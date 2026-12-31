@@ -119,6 +119,7 @@ fun FeedList(
     contentPadding: PaddingValues = PaddingValues(),
     isGridLayoutEnabled: Boolean = true,
     isGridLayoutAllowed: Boolean = true,
+    isDoubleTapToBookmarkEnabled: Boolean = false,
     onMarkAllAboveAsRead: (String) -> Unit = {},
     onMarkAllBelowAsRead: (String) -> Unit = {},
     feedItemDisplaySettings: FeedItemDisplaySettings = FeedItemDisplaySettings(),
@@ -138,6 +139,11 @@ fun FeedList(
             isGridLayoutAllowed &&
             itemFeedLayout.supportsGridArrangement() &&
             maxWidth >= itemFeedLayout.gridMinContentWidth()
+        val swipeThreshold = if (isGridArrangement) {
+            rowSwipeThreshold(gridCellWidth(maxWidth - GridContentPadding * 2, itemFeedLayout.gridMinCellWidth()))
+        } else {
+            rowSwipeThreshold(maxWidth)
+        }
         val latestOnGridArrangementChanged by rememberUpdatedState(onGridArrangementChanged)
         SideEffect(isGridArrangement) {
             latestOnGridArrangementChanged(isGridArrangement)
@@ -188,30 +194,29 @@ fun FeedList(
                     staggeredItemsIndexed(
                         items = feedItems,
                     ) { _, item ->
-                        FeedItemContainer(
+                        FeedListItem(
+                            item = item,
+                            feedFontSize = feedFontSize,
                             feedLayout = itemFeedLayout,
                             isGridCell = true,
-                        ) { itemModifier ->
-                            FeedItemView(
-                                modifier = itemModifier,
-                                feedItem = item,
-                                shareMenuLabel = shareMenuLabel,
-                                shareCommentsMenuLabel = shareCommentsMenuLabel,
-                                onFeedItemClick = onFeedItemClick,
-                                onCommentClick = onCommentClick,
-                                onBookmarkClick = onBookmarkClick,
-                                onReadStatusClick = onReadStatusClick,
-                                feedFontSize = feedFontSize,
-                                onOpenFeedSettings = onOpenFeedSettings,
-                                onOpenFeedWebsite = onOpenFeedWebsite,
-                                onShareClick = onShareClick,
-                                feedLayout = itemFeedLayout,
-                                currentFeedFilter = currentFeedFilter,
-                                onMarkAllAboveAsRead = onMarkAllAboveAsRead,
-                                onMarkAllBelowAsRead = onMarkAllBelowAsRead,
-                                feedItemDisplaySettings = feedItemDisplaySettings,
-                            )
-                        }
+                            currentFeedFilter = currentFeedFilter,
+                            shareMenuLabel = shareMenuLabel,
+                            shareCommentsMenuLabel = shareCommentsMenuLabel,
+                            swipeActions = swipeActions,
+                            swipeThreshold = swipeThreshold,
+                            isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
+                            onFeedItemClick = onFeedItemClick,
+                            onOpenInBrowser = onOpenInBrowser,
+                            onBookmarkClick = onBookmarkClick,
+                            onReadStatusClick = onReadStatusClick,
+                            onCommentClick = onCommentClick,
+                            onShareClick = onShareClick,
+                            onOpenFeedSettings = onOpenFeedSettings,
+                            onOpenFeedWebsite = onOpenFeedWebsite,
+                            onMarkAllAboveAsRead = onMarkAllAboveAsRead,
+                            onMarkAllBelowAsRead = onMarkAllBelowAsRead,
+                            feedItemDisplaySettings = feedItemDisplaySettings,
+                        )
                     }
 
                     item(span = StaggeredGridItemSpan.FullLine) {
@@ -240,6 +245,8 @@ fun FeedList(
                             shareMenuLabel = shareMenuLabel,
                             shareCommentsMenuLabel = shareCommentsMenuLabel,
                             swipeActions = swipeActions,
+                            swipeThreshold = swipeThreshold,
+                            isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
                             onFeedItemClick = onFeedItemClick,
                             onOpenInBrowser = onOpenInBrowser,
                             onBookmarkClick = onBookmarkClick,
@@ -297,6 +304,7 @@ internal fun FeedListItem(
     shareMenuLabel: String,
     shareCommentsMenuLabel: String,
     swipeActions: SwipeActions,
+    swipeThreshold: Dp,
     onFeedItemClick: (FeedItemUrlInfo) -> Unit,
     onOpenInBrowser: (FeedItemUrlInfo) -> Unit,
     onBookmarkClick: (FeedItemId, Boolean) -> Unit,
@@ -308,6 +316,8 @@ internal fun FeedListItem(
     onMarkAllAboveAsRead: (String) -> Unit,
     onMarkAllBelowAsRead: (String) -> Unit,
     feedItemDisplaySettings: FeedItemDisplaySettings,
+    isDoubleTapToBookmarkEnabled: Boolean,
+    isGridCell: Boolean = false,
 ) {
     val swipeBackgroundColor = when (feedLayout) {
         FeedLayout.LIST -> MaterialTheme.colorScheme.surfaceContainerHighest
@@ -356,39 +366,14 @@ internal fun FeedListItem(
         swipeToLeft?.let { listOf(it) }.orEmpty()
     }
 
-    FeedItemContainer(feedLayout = feedLayout) { itemModifier ->
-        if (swipeToRight == null && swipeToLeft == null) {
-            FeedItemView(
-                modifier = itemModifier,
-                feedItem = item,
-                shareMenuLabel = shareMenuLabel,
-                shareCommentsMenuLabel = shareCommentsMenuLabel,
-                onFeedItemClick = onFeedItemClick,
-                onCommentClick = onCommentClick,
-                onBookmarkClick = onBookmarkClick,
-                onReadStatusClick = onReadStatusClick,
-                feedFontSize = feedFontSize,
-                onOpenFeedSettings = onOpenFeedSettings,
-                onOpenFeedWebsite = onOpenFeedWebsite,
-                onShareClick = onShareClick,
-                feedLayout = feedLayout,
-                currentFeedFilter = currentFeedFilter,
-                onMarkAllAboveAsRead = onMarkAllAboveAsRead,
-                onMarkAllBelowAsRead = onMarkAllBelowAsRead,
-                feedItemDisplaySettings = feedItemDisplaySettings,
-            )
-        } else {
-            SwipeableActionsBox(
-                modifier = itemModifier,
-                backgroundUntilSwipeThreshold = swipeBackgroundColor,
-                startActions = startSwipeActions,
-                endActions = endSwipeActions,
-            ) {
+    ProvideQuickDoubleTap {
+        FeedItemContainer(feedLayout = feedLayout, isGridCell = isGridCell) { itemModifier ->
+            if (swipeToRight == null && swipeToLeft == null) {
                 FeedItemView(
+                    modifier = itemModifier,
                     feedItem = item,
                     shareMenuLabel = shareMenuLabel,
                     shareCommentsMenuLabel = shareCommentsMenuLabel,
-                    feedLayout = feedLayout,
                     onFeedItemClick = onFeedItemClick,
                     onCommentClick = onCommentClick,
                     onBookmarkClick = onBookmarkClick,
@@ -397,11 +382,41 @@ internal fun FeedListItem(
                     onOpenFeedSettings = onOpenFeedSettings,
                     onOpenFeedWebsite = onOpenFeedWebsite,
                     onShareClick = onShareClick,
+                    feedLayout = feedLayout,
                     currentFeedFilter = currentFeedFilter,
                     onMarkAllAboveAsRead = onMarkAllAboveAsRead,
                     onMarkAllBelowAsRead = onMarkAllBelowAsRead,
                     feedItemDisplaySettings = feedItemDisplaySettings,
+                    isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
                 )
+            } else {
+                SwipeableActionsBox(
+                    modifier = itemModifier,
+                    backgroundUntilSwipeThreshold = swipeBackgroundColor,
+                    startActions = startSwipeActions,
+                    endActions = endSwipeActions,
+                    swipeThreshold = swipeThreshold,
+                ) {
+                    FeedItemView(
+                        feedItem = item,
+                        shareMenuLabel = shareMenuLabel,
+                        shareCommentsMenuLabel = shareCommentsMenuLabel,
+                        feedLayout = feedLayout,
+                        onFeedItemClick = onFeedItemClick,
+                        onCommentClick = onCommentClick,
+                        onBookmarkClick = onBookmarkClick,
+                        onReadStatusClick = onReadStatusClick,
+                        feedFontSize = feedFontSize,
+                        onOpenFeedSettings = onOpenFeedSettings,
+                        onOpenFeedWebsite = onOpenFeedWebsite,
+                        onShareClick = onShareClick,
+                        currentFeedFilter = currentFeedFilter,
+                        onMarkAllAboveAsRead = onMarkAllAboveAsRead,
+                        onMarkAllBelowAsRead = onMarkAllBelowAsRead,
+                        feedItemDisplaySettings = feedItemDisplaySettings,
+                        isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
+                    )
+                }
             }
         }
     }
