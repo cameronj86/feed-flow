@@ -10,6 +10,7 @@ internal object SettingsE2eIds {
     const val FEED_LIST_LAYOUT = "feed_list_settings_layout"
     const val FEED_LIST_HIDE_IMAGES = "feed_list_settings_hide_images"
     const val FEED_LIST_ORDER = "feed_list_settings_order"
+    const val FEED_LIST_DOUBLE_TAP = "feed_list_settings_double_tap"
     const val FEED_LIST_SCALE_RESET = "feed_list_settings_scale_reset"
     const val READING_BEHAVIOR_ROW = "settings_reading_behavior"
     const val READING_BEHAVIOR_ARTICLE_OPEN_MODE = "reading_behavior_article_open_mode"

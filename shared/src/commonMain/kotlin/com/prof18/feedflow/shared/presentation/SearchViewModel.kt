@@ -81,6 +81,8 @@ class SearchViewModel internal constructor(
     private val mappingSettings = feedAppearanceSettingsRepository.getFeedItemMappingSettings()
     val feedFontSizeState: StateFlow<FeedFontSizes> = feedFontSizeRepository.feedFontSizeState
     val swipeActions: StateFlow<SwipeActions> = feedAppearanceSettingsRepository.swipeActions
+    val isDoubleTapToBookmarkEnabled: StateFlow<Boolean> =
+        feedAppearanceSettingsRepository.isDoubleTapToBookmarkEnabled
     val feedItemDisplaySettings: StateFlow<FeedItemDisplaySettings> = combine(
         feedAppearanceSettingsRepository.hideUnreadDot,
         feedAppearanceSettingsRepository.hideFeedSource,

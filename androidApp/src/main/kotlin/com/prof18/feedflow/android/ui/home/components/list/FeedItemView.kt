@@ -65,6 +65,7 @@ internal fun FeedItemView(
     heroImageAspectRatio: Float = DefaultHeroImageAspectRatio,
     currentFeedFilter: FeedFilter = FeedFilter.Timeline,
     feedItemDisplaySettings: FeedItemDisplaySettings = FeedItemDisplaySettings(),
+    isDoubleTapToBookmarkEnabled: Boolean = false,
 ) {
     var showItemMenu by remember {
         mutableStateOf(
@@ -93,6 +94,9 @@ internal fun FeedItemView(
             onLongClick = {
                 showItemMenu = true
             },
+            onDoubleClick = {
+                onBookmarkClick(FeedItemId(feedItem.id), !feedItem.isBookmarked)
+            }.takeIf { isDoubleTapToBookmarkEnabled },
         )
     }
 

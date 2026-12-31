@@ -14,6 +14,8 @@ fun FeedListSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val fontSizesState by viewModel.feedFontSizeState.collectAsStateWithLifecycle()
 
+    val isDoubleTapToBookmarkEnabled by viewModel.isDoubleTapToBookmarkEnabled.collectAsStateWithLifecycle()
+
     FeedListSettingsScreenContent(
         navigateBack = navigateBack,
         fontSizes = fontSizesState,
@@ -32,5 +34,7 @@ fun FeedListSettingsScreen(
         setHideUnreadDot = viewModel::updateHideUnreadDot,
         setHideFeedSource = viewModel::updateHideFeedSource,
         onDescriptionLineLimitSelected = viewModel::updateDescriptionLineLimit,
+        isDoubleTapToBookmarkEnabled = isDoubleTapToBookmarkEnabled,
+        setDoubleTapToBookmarkEnabled = viewModel::updateDoubleTapToBookmarkEnabled,
     )
 }
