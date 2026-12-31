@@ -68,6 +68,9 @@ data object ImportExport : NavKey
 data object ReaderMode : NavKey
 
 @Serializable
+data object ReadingStats : NavKey
+
+@Serializable
 data object Search : NavKey
 
 @Serializable

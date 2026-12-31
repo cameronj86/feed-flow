@@ -24,6 +24,12 @@ internal class ArticleNavigationRepository(
         return searchList.getOrNull(index + 1)
     }
 
+    fun peekNextArticle(currentArticleId: String): FeedItem? {
+        val searchList = searchListContaining(currentArticleId)
+            ?: return feedStateRepository.peekNextArticle(currentArticleId)
+        return searchList.getOrNull(searchList.indexOfFirst { it.id == currentArticleId } + 1)
+    }
+
     fun getPreviousArticle(currentArticleId: String): FeedItem? {
         val searchList = searchListContaining(currentArticleId)
             ?: return feedStateRepository.getPreviousArticle(currentArticleId)

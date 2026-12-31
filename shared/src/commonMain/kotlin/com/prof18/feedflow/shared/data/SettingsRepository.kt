@@ -9,12 +9,15 @@ import com.prof18.feedflow.core.model.NotificationMode
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
 import com.prof18.feedflow.core.model.ReaderFontFamily
 import com.prof18.feedflow.core.model.ReaderFontSettings
+import com.prof18.feedflow.core.model.ReaderFooter
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ThemeMode
 import com.prof18.feedflow.core.model.appDefaultArticleOpenMode
 import com.prof18.feedflow.core.model.resolveWith
 import com.prof18.feedflow.core.utils.BrowserIds
 import com.prof18.feedflow.shared.domain.model.SyncPeriod
+import com.prof18.feedflow.shared.domain.readingstats.ReadingSource
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +86,9 @@ class SettingsRepository(
         ),
     )
     val readerFontSettingsState: StateFlow<ReaderFontSettings> = readerFontSettingsMutableState.asStateFlow()
+
+    private val readerGestureSettingsMutableState = MutableStateFlow(getReaderGestureSettings())
+    val readerGestureSettingsState: StateFlow<ReaderGestureSettings> = readerGestureSettingsMutableState.asStateFlow()
 
     private val reduceMotionEnabledMutableFlow = MutableStateFlow(getReduceMotionEnabled())
     val reduceMotionEnabledFlow: StateFlow<Boolean> = reduceMotionEnabledMutableFlow.asStateFlow()
@@ -336,6 +342,57 @@ class SettingsRepository(
      * The app-wide default, always a concrete mode. [ArticleOpenMode.DEFAULT] only means "follow the
      * global setting" on a feed, so here it resolves to [appDefaultArticleOpenMode].
      */
+    private fun getReaderGestureSettings(): ReaderGestureSettings {
+        val defaults = ReaderGestureSettings()
+        return ReaderGestureSettings(
+            isTapZonesEnabled = settings.getBoolean(
+                SettingsFields.READER_TAP_ZONES.name,
+                defaults.isTapZonesEnabled,
+            ),
+            isSwipeBetweenArticlesEnabled = settings.getBoolean(
+                SettingsFields.READER_SWIPE_ARTICLES.name,
+                defaults.isSwipeBetweenArticlesEnabled,
+            ),
+            swipeDistancePercent = settings.getInt(
+                SettingsFields.READER_SWIPE_DISTANCE_PERCENT.name,
+                defaults.swipeDistancePercent,
+            ),
+            pageTurnPercent = settings.getInt(
+                SettingsFields.READER_PAGE_TURN_PERCENT.name,
+                defaults.pageTurnPercent,
+            ),
+            footer = settings.getStringOrNull(SettingsFields.READER_FOOTER.name)
+                ?.let { name -> ReaderFooter.entries.firstOrNull { it.name == name } }
+                ?: defaults.footer,
+        )
+    }
+
+    fun setReaderGestureSettings(value: ReaderGestureSettings) {
+        settings[SettingsFields.READER_TAP_ZONES.name] = value.isTapZonesEnabled
+        settings[SettingsFields.READER_SWIPE_ARTICLES.name] = value.isSwipeBetweenArticlesEnabled
+        settings[SettingsFields.READER_SWIPE_DISTANCE_PERCENT.name] = value.swipeDistancePercent
+        settings[SettingsFields.READER_PAGE_TURN_PERCENT.name] = value.pageTurnPercent
+        settings[SettingsFields.READER_FOOTER.name] = value.footer.name
+        readerGestureSettingsMutableState.value = value
+    }
+
+    internal fun getReadingStatsSource(): ReadingSource =
+        settings.getStringOrNull(SettingsFields.READING_STATS_SOURCE.name)
+            ?.let { name -> ReadingSource.entries.firstOrNull { it.name == name } }
+            ?: ReadingSource.ALL
+
+    internal fun setReadingStatsSource(value: ReadingSource) {
+        settings[SettingsFields.READING_STATS_SOURCE.name] = value.name
+    }
+
+    /** The URI of the folder that reading histories are shared through. */
+    internal fun getReadingStatsFolder(): String? =
+        settings.getStringOrNull(SettingsFields.READING_STATS_FOLDER.name)
+
+    internal fun setReadingStatsFolder(value: String?) {
+        settings[SettingsFields.READING_STATS_FOLDER.name] = value
+    }
+
     fun getArticleOpenMode(): ArticleOpenMode {
         articleOpenMode?.let { return it }
         val stored = settings.getStringOrNull(SettingsFields.ARTICLE_OPEN_MODE.name)
@@ -495,4 +552,11 @@ private enum class SettingsFields {
     NOTIFICATION_MODE,
     UNCATEGORIZED_CATEGORY_POSITION,
     ARTICLE_BROWSER_ID,
+    READER_TAP_ZONES,
+    READER_SWIPE_ARTICLES,
+    READER_SWIPE_DISTANCE_PERCENT,
+    READER_PAGE_TURN_PERCENT,
+    READER_FOOTER,
+    READING_STATS_SOURCE,
+    READING_STATS_FOLDER,
 }

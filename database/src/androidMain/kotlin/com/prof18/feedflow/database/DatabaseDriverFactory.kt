@@ -5,6 +5,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.prof18.feedflow.core.utils.AppEnvironment
 import com.prof18.feedflow.db.FeedFlowDB
+import com.prof18.feedflow.readinglog.db.ReadingLogDB
 
 fun createDatabaseDriver(context: Context, appEnvironment: AppEnvironment): SqlDriver {
     return AndroidSqliteDriver(
@@ -17,3 +18,6 @@ fun createDatabaseDriver(context: Context, appEnvironment: AppEnvironment): SqlD
         },
     )
 }
+
+fun createReadingLogDriver(context: Context): SqlDriver =
+    AndroidSqliteDriver(schema = ReadingLogDB.Schema, context = context, name = "reading_log.db")

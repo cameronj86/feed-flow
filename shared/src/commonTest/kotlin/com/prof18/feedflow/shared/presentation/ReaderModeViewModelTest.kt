@@ -10,6 +10,7 @@ import com.prof18.feedflow.core.model.FeedOrder
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.ParsedFeedSource
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderModeDefaults
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.SearchState
@@ -495,6 +496,37 @@ class ReaderModeViewModelTest : KoinTestBase() {
         assertEquals(middleItem.id, previousState.readerModeData.id.id)
         assertTrue(viewModel.canNavigateToPreviousState.value)
         assertTrue(viewModel.canNavigateToNextState.value)
+    }
+
+    @Test
+    fun `the footer goes from today to this year to hidden and back`() = runTest {
+        val shown = List(4) {
+            viewModel.readerGestureSettingsState.value.footer.also { viewModel.showNextFooter() }
+        }
+        assertEquals(
+            listOf(
+                ReaderFooter.ARTICLES_TODAY,
+                ReaderFooter.ARTICLES_THIS_YEAR,
+                ReaderFooter.HIDDEN,
+                ReaderFooter.ARTICLES_TODAY,
+            ),
+            shown,
+        )
+    }
+
+    @Test
+    fun `peeking at adjacent articles leaves the open one alone`() = runTest {
+        val feedItems = seedFeedItems()
+        assertNull(viewModel.peekAdjacentArticle(next = true))
+
+        viewModel.loadReaderContent(feedItems[1].toUrlInfo())
+
+        assertEquals(feedItems[2].id, viewModel.peekAdjacentArticle(next = true)?.id)
+        assertEquals(feedItems[0].id, viewModel.peekAdjacentArticle(next = false)?.id)
+        assertEquals(feedItems[1].id, viewModel.currentArticleState.value?.id)
+
+        viewModel.navigateToNextArticle()
+        assertNull(viewModel.peekAdjacentArticle(next = true))
     }
 
     @Test

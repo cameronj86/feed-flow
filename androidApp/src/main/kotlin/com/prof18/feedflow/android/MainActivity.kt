@@ -62,6 +62,7 @@ import com.prof18.feedflow.android.feedsuggestions.FeedSuggestionsScreen
 import com.prof18.feedflow.android.feedverification.FeedVerificationScreen
 import com.prof18.feedflow.android.home.HomeScreen
 import com.prof18.feedflow.android.readermode.ReaderModeScreen
+import com.prof18.feedflow.android.readingstats.ReadingStatsScreen
 import com.prof18.feedflow.android.search.SearchScreen
 import com.prof18.feedflow.android.settings.SettingsScreen
 import com.prof18.feedflow.android.settings.SupportPaywallScreen
@@ -375,6 +376,7 @@ class MainActivity : BaseThemeActivity() {
                         articleReveal = articleReveal,
                         onArticleRevealed = readerModeViewModel::onArticleRevealed,
                         onSettingsButtonClicked = { backStack.add(Settings) },
+                        onReadingStatsClick = { backStack.add(ReadingStats) },
                         onAddFeedClick = { backStack.add(AddFeed()) },
                         onImportExportClick = { backStack.add(ImportExport) },
                         navigateToReaderMode = { url ->
@@ -389,6 +391,10 @@ class MainActivity : BaseThemeActivity() {
                         onFeedSuggestionsClick = { backStack.add(FeedSuggestions) },
                         onNavigateToNextFeed = { homeViewModel.onNavigateToNextFeed() },
                     )
+                }
+
+                entry<ReadingStats> {
+                    ReadingStatsScreen(navigateBack = navigateBack)
                 }
 
                 entry<Settings> {
@@ -533,7 +539,13 @@ class MainActivity : BaseThemeActivity() {
                     val themeViewModel = koinViewModel<ThemeViewModel>()
                     val themeState by themeViewModel.themeState.collectAsStateWithLifecycle()
 
+                    val gestureSettings by readerModeViewModel.readerGestureSettingsState
+                        .collectAsStateWithLifecycle()
+
                     ReaderModeScreen(
+                        gestureSettings = gestureSettings,
+                        onShowNextFooter = readerModeViewModel::showNextFooter,
+                        peekAdjacentArticle = readerModeViewModel::peekAdjacentArticle,
                         onOpenAudioEpisode = onOpenAudioEpisode,
                         verificationState = verificationState,
                         verificationAvailable = readerModeViewModel.verificationAvailable,

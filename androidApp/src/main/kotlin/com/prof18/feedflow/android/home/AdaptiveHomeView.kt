@@ -48,6 +48,7 @@ import kotlin.math.abs
 fun AdaptiveHomeView(
     snackbarHostState: SnackbarHostState,
     onSettingsButtonClicked: () -> Unit,
+    onReadingStatsClick: () -> Unit,
     onSearchClick: () -> Unit,
     displayState: HomeDisplayState,
     expandedCategoryIds: ImmutableSet<String>,
@@ -129,6 +130,7 @@ fun AdaptiveHomeView(
             feedManagementActions = feedManagementActions,
             onFeedFilterSelected = onFeedFilterSelectedLambda,
             onSettingsClick = onSettingsButtonClicked,
+            onReadingStatsClick = onReadingStatsClick,
             onAddFeedClick = onAddFeedClick,
             onFeedSuggestionsClick = onFeedSuggestionsClick,
             onImportExportClick = onImportExportClick,

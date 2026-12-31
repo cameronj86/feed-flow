@@ -50,6 +50,8 @@ class ReaderModeFloatingToolbarTest {
                         onListenClick = {},
                         isPreparingSpeech = false,
                         isSpeechPlaying = false,
+                        showTextSettings = false,
+                        onShowTextSettingsChange = {},
                         onFontSizeChange = {},
                         lineHeight = 24,
                         onLineHeightChange = {},

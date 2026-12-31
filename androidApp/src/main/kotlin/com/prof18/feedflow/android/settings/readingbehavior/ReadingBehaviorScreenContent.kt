@@ -27,6 +27,7 @@ import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.core.model.ArticleOpenMode
 import com.prof18.feedflow.core.model.Browser
 import com.prof18.feedflow.core.model.ReadArticlesVisibility
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReadingBehaviorState
 import com.prof18.feedflow.shared.presentation.preview.browsersForPreview
 import kotlinx.collections.immutable.ImmutableList
@@ -43,6 +44,8 @@ internal fun ReadingBehaviorScreenContent(
     setArticleOpenMode: (ArticleOpenMode) -> Unit,
     setMarkReadWhenScrolling: (Boolean) -> Unit,
     setReadArticlesVisibility: (ReadArticlesVisibility) -> Unit,
+    gestureSettings: ReaderGestureSettings,
+    onGestureSettingsChange: (ReaderGestureSettings) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -102,6 +105,13 @@ internal fun ReadingBehaviorScreenContent(
                     readArticlesVisibility = state.readArticlesVisibility,
                     isMarkReadWhenScrollingEnabled = state.isMarkReadWhenScrollingEnabled,
                     onReadArticlesVisibilitySelected = setReadArticlesVisibility,
+                )
+            }
+
+            item {
+                ReaderGestureSettingsSection(
+                    settings = gestureSettings,
+                    onSettingsChange = onGestureSettingsChange,
                 )
             }
 
@@ -166,6 +176,8 @@ private fun ReadingBehaviorScreenContentPreview() {
             setArticleOpenMode = {},
             setMarkReadWhenScrolling = {},
             setReadArticlesVisibility = {},
+            gestureSettings = ReaderGestureSettings(),
+            onGestureSettingsChange = {},
         )
     }
 }

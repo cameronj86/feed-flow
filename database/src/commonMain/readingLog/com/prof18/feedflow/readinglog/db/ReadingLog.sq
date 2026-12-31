@@ -1,0 +1,59 @@
+-- Times are Unix ms, progress is 0 to 1. Column names match the reading log of Joey (the Wallabag app).
+CREATE TABLE reading_session (
+    _id INTEGER PRIMARY KEY,
+    started_at INTEGER NOT NULL,
+    active_ms INTEGER NOT NULL,
+    words_read INTEGER NOT NULL,
+    start_progress REAL NOT NULL,
+    end_progress REAL NOT NULL,
+    article_id TEXT NOT NULL,
+    url TEXT,
+    title TEXT,
+    domain TEXT,
+    feed TEXT,
+    tags TEXT,
+    words INTEGER NOT NULL
+);
+
+CREATE INDEX idx_session_article_id ON reading_session (article_id);
+
+CREATE TABLE article_event (
+    _id INTEGER PRIMARY KEY,
+    type TEXT NOT NULL,
+    happened_at INTEGER NOT NULL,
+    progress REAL,
+    article_id TEXT NOT NULL,
+    url TEXT,
+    title TEXT,
+    domain TEXT,
+    feed TEXT,
+    tags TEXT,
+    words INTEGER NOT NULL
+);
+
+CREATE INDEX idx_event_article_id ON article_event (article_id);
+
+insertSession:
+INSERT INTO reading_session (
+    started_at, active_ms, words_read, start_progress, end_progress,
+    article_id, url, title, domain, feed, tags, words
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertEvent:
+INSERT INTO article_event (type, happened_at, progress, article_id, url, title, domain, feed, tags, words)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+countWordsRead:
+SELECT COALESCE(SUM(words_read), 0) FROM reading_session WHERE article_id = :articleId;
+
+hasEvent:
+SELECT EXISTS(SELECT 1 FROM article_event WHERE article_id = :articleId AND type = :type);
+
+countEventsSince:
+SELECT COUNT(*) FROM article_event WHERE type = :type AND happened_at >= :since;
+
+selectAllSessions:
+SELECT * FROM reading_session ORDER BY _id;
+
+selectAllEvents:
+SELECT * FROM article_event ORDER BY _id;

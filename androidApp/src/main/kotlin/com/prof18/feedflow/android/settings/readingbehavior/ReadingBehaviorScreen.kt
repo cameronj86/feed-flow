@@ -18,6 +18,7 @@ internal fun ReadingBehaviorScreen(
     val viewModel = koinViewModel<ReadingBehaviorSettingsViewModel>()
     val browserManager = koinInject<BrowserManager>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val gestureSettings by viewModel.readerGestureSettingsState.collectAsStateWithLifecycle()
     val browserListState by browserManager.browserListState.collectAsStateWithLifecycle()
     val strings = LocalFeedFlowStrings.current
 
@@ -40,5 +41,7 @@ internal fun ReadingBehaviorScreen(
         setArticleOpenMode = viewModel::updateArticleOpenMode,
         setMarkReadWhenScrolling = viewModel::updateMarkReadWhenScrolling,
         setReadArticlesVisibility = viewModel::updateReadArticlesVisibility,
+        gestureSettings = gestureSettings,
+        onGestureSettingsChange = viewModel::updateReaderGestureSettings,
     )
 }

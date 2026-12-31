@@ -129,6 +129,8 @@ fun ReaderModeFloatingToolbar(
     onListenClick: () -> Unit,
     isPreparingSpeech: Boolean,
     isSpeechPlaying: Boolean,
+    showTextSettings: Boolean,
+    onShowTextSettingsChange: (Boolean) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     lineHeight: Int,
     onLineHeightChange: (Int) -> Unit,
@@ -140,9 +142,9 @@ fun ReaderModeFloatingToolbar(
     articleReportState: ArticleReportUiState,
     onReportArticle: () -> Unit,
     modifier: Modifier = Modifier,
+    isVisible: Boolean = true,
     audioContent: (@Composable () -> Unit)? = null,
 ) {
-    var showFontSizeMenu by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     val strings = LocalFeedFlowStrings.current
     val isDarkTheme = isSystemInDarkTheme()
@@ -166,6 +168,7 @@ fun ReaderModeFloatingToolbar(
     val latestOnCommentsClick by rememberUpdatedState(onCommentsClick)
     val latestOnToggleContentSource by rememberUpdatedState(onToggleContentSource)
     val latestOnListenClick by rememberUpdatedState(onListenClick)
+    val latestOnShowTextSettingsChange by rememberUpdatedState(onShowTextSettingsChange)
     val latestOnReportArticle by rememberUpdatedState(onReportArticle)
     var isBookmarked by remember(readerModeState) {
         mutableStateOf(readerModeState.getIsBookmarked)
@@ -273,7 +276,7 @@ fun ReaderModeFloatingToolbar(
                         icon = Icons.Outlined.TextFields,
                         label = strings.readerModeTextSettings,
                         testTag = ReaderModeE2eIds.FONT_SIZE_BUTTON,
-                        onClick = { showFontSizeMenu = true },
+                        onClick = { latestOnShowTextSettingsChange(true) },
                     ),
                 )
             }
@@ -291,78 +294,84 @@ fun ReaderModeFloatingToolbar(
             .toImmutableList()
     }
 
-    Surface(
+    AnimatedVisibility(
+        visible = isVisible,
         modifier = modifier,
-        shape = readerToolbarShape(hasAudio = audioContent != null),
-        color = toolbarContainerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 6.dp,
-        border = toolbarBorder,
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
-        Column {
-            audioContent?.invoke()
-            OverflowToolbarLayout(
-                leadingActions = leadingActions,
-                trailingActions = trailingActions,
-                isContentVisible = isContentVisible,
-                showOverflowMenu = showOverflowMenu,
-                onShowOverflowMenu = { showOverflowMenu = it },
-                moreOptionsLabel = strings.moreOptionsButtonContentDescription,
-                fillAvailableWidth = audioContent != null,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = TooltipAnchorPosition.Above,
-                    ),
-                    state = rememberTooltipState(),
-                    tooltip = {
-                        PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
-                            Text(strings.previousArticle)
-                        }
-                    },
+        Surface(
+            shape = readerToolbarShape(hasAudio = audioContent != null),
+            color = toolbarContainerColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 6.dp,
+            border = toolbarBorder,
+        ) {
+            Column {
+                audioContent?.invoke()
+                OverflowToolbarLayout(
+                    leadingActions = leadingActions,
+                    trailingActions = trailingActions,
+                    isContentVisible = isContentVisible,
+                    showOverflowMenu = showOverflowMenu,
+                    onShowOverflowMenu = { showOverflowMenu = it },
+                    moreOptionsLabel = strings.moreOptionsButtonContentDescription,
+                    fillAvailableWidth = audioContent != null,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
-                    IconButton(
-                        modifier = Modifier.testTag(ReaderModeE2eIds.PREVIOUS_BUTTON),
-                        enabled = canNavigatePrevious,
-                        onClick = onNavigateToPrevious,
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
+                        state = rememberTooltipState(),
+                        tooltip = {
+                            PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
+                                Text(strings.previousArticle)
+                            }
+                        },
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = strings.previousArticle,
-                        )
+                        IconButton(
+                            modifier = Modifier.testTag(ReaderModeE2eIds.PREVIOUS_BUTTON),
+                            enabled = canNavigatePrevious,
+                            onClick = onNavigateToPrevious,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = strings.previousArticle,
+                            )
+                        }
                     }
-                }
 
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = TooltipAnchorPosition.Above,
-                    ),
-                    state = rememberTooltipState(),
-                    tooltip = {
-                        PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
-                            Text(strings.nextArticle)
-                        }
-                    },
-                ) {
-                    IconButton(
-                        modifier = Modifier.testTag(ReaderModeE2eIds.NEXT_BUTTON),
-                        enabled = canNavigateNext,
-                        onClick = onNavigateToNext,
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
+                        state = rememberTooltipState(),
+                        tooltip = {
+                            PlainTooltip(modifier = Modifier.toolbarTooltipE2eTag()) {
+                                Text(strings.nextArticle)
+                            }
+                        },
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = strings.nextArticle,
-                        )
+                        IconButton(
+                            modifier = Modifier.testTag(ReaderModeE2eIds.NEXT_BUTTON),
+                            enabled = canNavigateNext,
+                            onClick = onNavigateToNext,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = strings.nextArticle,
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    if (showFontSizeMenu) {
+    if (showTextSettings) {
         ModalBottomSheet(
-            onDismissRequest = { showFontSizeMenu = false },
+            onDismissRequest = { onShowTextSettingsChange(false) },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // The content pads itself, so the sheet surface runs behind the navigation bar.
             contentWindowInsets = { WindowInsets(0) },

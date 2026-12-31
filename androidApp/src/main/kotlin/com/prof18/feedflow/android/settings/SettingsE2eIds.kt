@@ -13,6 +13,7 @@ internal object SettingsE2eIds {
     const val FEED_LIST_SCALE_RESET = "feed_list_settings_scale_reset"
     const val READING_BEHAVIOR_ROW = "settings_reading_behavior"
     const val READING_BEHAVIOR_ARTICLE_OPEN_MODE = "reading_behavior_article_open_mode"
+    const val READING_BEHAVIOR_TAP_ZONES = "reading_behavior_tap_zones"
     const val READING_BEHAVIOR_READ_ARTICLES = "reading_behavior_read_articles"
     const val READING_BEHAVIOR_READ_ARTICLES_HIDE_RIGHT_AWAY = "reading_behavior_read_articles_hide_right_away"
     const val SYNC_ROW = "settings_sync"

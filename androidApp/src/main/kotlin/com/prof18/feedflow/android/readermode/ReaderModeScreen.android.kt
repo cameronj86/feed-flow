@@ -1,5 +1,6 @@
 package com.prof18.feedflow.android.readermode
 
+import android.view.accessibility.AccessibilityManager
 import android.webkit.CookieManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -9,15 +10,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -79,10 +84,14 @@ import com.prof18.feedflow.android.feedverification.WebsiteVerificationExplanati
 import com.prof18.feedflow.android.openShareSheet
 import com.prof18.feedflow.android.ui.readermode.ArticleReportDisclosure
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
+import com.prof18.feedflow.android.ui.utils.LocalReduceMotion
 import com.prof18.feedflow.android.ui.utils.easedVerticalGradient
 import com.prof18.feedflow.core.model.AudioEnclosure
+import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderFooter
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ThemeMode
 import com.prof18.feedflow.shared.domain.ReaderAudioBanner
@@ -110,6 +119,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import android.webkit.WebView as AndroidWebView
 
 @Composable
 internal fun ReaderModeScreen(
@@ -138,6 +148,9 @@ internal fun ReaderModeScreen(
     isDetailFullscreen: Boolean = false,
     onToggleDetailFullscreen: (() -> Unit)? = null,
     onOpenAudioEpisode: ((AudioEpisode) -> Unit)? = null,
+    gestureSettings: ReaderGestureSettings = ReaderGestureSettings(),
+    peekAdjacentArticle: (next: Boolean) -> FeedItem? = { null },
+    onShowNextFooter: () -> Unit = {},
 ) {
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
     val articleReportState by readerModeViewModel.articleReportState.collectAsStateWithLifecycle()
@@ -156,234 +169,268 @@ internal fun ReaderModeScreen(
     val fontScriptJob = remember { mutableStateOf<Job?>(null) }
     val showingFallbackWebsite = readerModeState.showsFallbackWebsite(verificationState)
     var fullscreenImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var toolbarExpanded by rememberSaveable { mutableStateOf(true) }
+    val gestures = gestureSettings.withAccessibleButtons()
+    val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
+    val footerHeight = gestures.footerHeight(readerModeState)
+    var showTextSettings by remember { mutableStateOf(false) }
+    val page = remember { ReaderPage() }
+    var readyArticleId by remember { mutableStateOf<String?>(null) }
     val toolbarHeightPx = remember { MutableStateFlow(0) }
     var verificationDialogUrl by remember { mutableStateOf<String?>(null) }
     SideEffect(verificationState.verificationUrl, verificationAvailable) {
         verificationDialogUrl = verificationState.verificationUrl.takeIf { verificationAvailable }
     }
 
+    val turnPage = rememberPageTurner(
+        page = page,
+        percent = gestures.pageTurnPercent,
+        footerHeight = footerHeight,
+        coveredByPlayerPx = toolbarHeightPx.takeIf { audioState.episode != null },
+    )
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
-        Scaffold(
-            topBar = {
-                ReaderModeToolbar(
-                    navigateBack = {
-                        navigateReaderBack(
-                            state = readerModeState,
-                            // A pending verification replaces the fallback website, so Back leaves the reader.
-                            canGoBack = navigator.canGoBack && verificationState.verificationUrl == null,
-                            navigateHistory = navigator::navigateBack,
-                            leaveReader = navigateBack,
-                        )
-                    },
-                    isDetailFullscreen = isDetailFullscreen,
-                    onToggleDetailFullscreen = onToggleDetailFullscreen,
+        ReaderGestureLayout(
+            readerModeState = readerModeState,
+            settings = gestures,
+            page = page,
+            isPageReady = readyArticleId == readerModeState.getId,
+            peekAdjacentArticle = peekAdjacentArticle,
+            onOpenNextArticle = onNavigateToNext,
+            onOpenPreviousArticle = onNavigateToPrevious,
+            onTap = { zone ->
+                buttons.onTap(
+                    zone = zone,
+                    turnPage = turnPage,
+                    showTextSettings = { showTextSettings = true },
+                    showNextFooter = onShowNextFooter,
                 )
             },
-
-        ) { scaffoldPadding ->
-            val hasVerificationMessage = verificationState.hasMessage
-            var verificationMessageHeightPx by remember { mutableIntStateOf(0) }
-            val contentPadding = readerContentPadding(
-                scaffoldPadding = scaffoldPadding,
-                messageHeightPx = verificationMessageHeightPx,
-                messageVisible = hasVerificationMessage,
-            )
-            Box(
-                modifier = Modifier,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(readerScrimHeight(audioState))
-                        .zIndex(zIndex = 0.5f)
-                        .background(
-                            Brush.easedVerticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.surface,
-                                ),
-                            ),
-                        ),
-                )
-
-                if (readerModeState !is ReaderModeState.Loading || audioState.episode != null) {
-                    ReaderModeFloatingToolbar(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .offset(y = -ScreenOffset)
-                            .zIndex(1f)
-                            .padding(
-                                start = 24.dp,
-                                end = 24.dp,
-                                bottom = contentPadding.calculateBottomPadding(),
-                            )
-                            .onSizeChanged { toolbarHeightPx.value = it.height },
-                        expanded = toolbarExpanded || audioState.episode != null,
-                        audioContent = readerAudioDockContent(
-                            audioState,
-                            audioPlayer,
-                            openAudioExternal,
-                            onOpenEpisode = onOpenAudioEpisode.takeIf {
-                                readerModeState.getId != audioState.episode?.itemId
-                            },
-                        ),
-                        readerModeState = readerModeState,
-                        fontSize = fontSize,
-                        openInBrowser = { url ->
-                            if (isValidUrl(url)) {
-                                browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
-                            }
-                        },
-                        onShareClick = { url, title ->
-                            context.openShareSheet(
-                                title = title,
-                                url = url,
+        ) {
+            Scaffold(
+                topBar = {
+                    ReaderModeToolbar(
+                        isVisible = buttons.isVisible,
+                        navigateBack = {
+                            navigateReaderBack(
+                                state = readerModeState,
+                                // A pending verification replaces the fallback website, so Back leaves the reader.
+                                canGoBack = navigator.canGoBack && verificationState.verificationUrl == null,
+                                navigateHistory = navigator::navigateBack,
+                                leaveReader = navigateBack,
                             )
                         },
-                        onArchiveClick = { articleUrl ->
-                            val archiveUrl = getArchiveISUrl(articleUrl)
-                            if (isValidUrl(archiveUrl)) {
-                                browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
-                            }
-                        },
-                        onCommentsClick = { commentsUrl ->
-                            if (isValidUrl(commentsUrl)) {
-                                browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
-                            }
-                        },
-                        onFontSizeChange = { newFontSize ->
-                            navigator.evaluateJavaScript(readerFontSizeJs(newFontSize))
-                            onUpdateFontSize(newFontSize)
-                        },
-                        lineHeight = lineHeight,
-                        onLineHeightChange = { newLineHeight ->
-                            navigator.evaluateJavaScript(readerLineHeightJs(newLineHeight))
-                            onUpdateLineHeight(newLineHeight)
-                        },
-                        titleFontSize = titleFontSize,
-                        onTitleFontSizeChange = { newTitleFontSize ->
-                            navigator.evaluateJavaScript(readerTitleFontSizeJs(newTitleFontSize))
-                            onUpdateTitleFontSize(newTitleFontSize)
-                        },
-                        headlineFont = headlineFont,
-                        bodyFont = bodyFont,
-                        onFontFamiliesChange = { headline, body ->
-                            onUpdateHeadlineFont(headline)
-                            onUpdateBodyFont(body)
-                            // Building the script reads uncached font files; a newer choice cancels an older one.
-                            fontScriptJob.value?.cancel()
-                            fontScriptJob.value = fontScriptScope.launch {
-                                val script = withContext(Dispatchers.Default) {
-                                    readerFontFamilyJs(bodyFont = body, headlineFont = headline)
-                                }
-                                navigator.evaluateJavaScript(script)
-                            }
-                        },
-                        onBookmarkClick = onBookmarkClick,
-                        onToggleContentSource = onToggleContentSource,
-                        onListenClick = {
-                            playReaderSpeech(readerModeState, audioPlayer, strings.audioEpisodeUntitled)
-                        },
-                        isPreparingSpeech = audioPlayer.isPreparingSpeechFor(readerModeState, audioState),
-                        isSpeechPlaying = audioPlayer.isSpeechPlayingFor(readerModeState, audioState),
-                        canNavigatePrevious = canNavigatePrevious,
-                        canNavigateNext = canNavigateNext,
-                        onNavigateToPrevious = onNavigateToPrevious,
-                        onNavigateToNext = onNavigateToNext,
-                        articleReportState = articleReportState,
-                        onReportArticle = { readerModeViewModel.requestArticleReport() },
+                        isDetailFullscreen = isDetailFullscreen,
+                        onToggleDetailFullscreen = onToggleDetailFullscreen,
                     )
-                }
+                },
 
-                when (readerModeState) {
-                    is ReaderModeState.ContentNotAvailable -> {
-                        ReaderFallbackContent(
-                            url = readerModeState.url,
-                            showingFallbackWebsite = showingFallbackWebsite,
-                            hasAudioPlayer = audioState.episode != null,
-                            toolbarHeightPx = toolbarHeightPx,
-                            contentPadding = contentPadding,
-                            navigator = navigator,
-                            // Only retries a download, so it reuses the browser openDownload used.
-                            openInBrowser = { url ->
-                                browserManager.openUrlWithFavoriteBrowser(url, context, preferAppHandler = false)
-                            },
-                            openDownload = { url -> browserManager.openUrlWithFavoriteBrowser(url, context) },
-                        )
-                    }
+            ) { scaffoldPadding ->
+                val hasVerificationMessage = verificationState.hasMessage
+                var verificationMessageHeightPx by remember { mutableIntStateOf(0) }
+                val contentPadding = readerContentPadding(
+                    scaffoldPadding = scaffoldPadding,
+                    messageHeightPx = verificationMessageHeightPx,
+                    messageVisible = hasVerificationMessage,
+                    footerHeight = footerHeight,
+                )
+                Box(
+                    modifier = Modifier,
+                ) {
+                    ReaderScrims(
+                        areButtonsVisible = buttons.isVisible,
+                        audioState = audioState,
+                        modifier = Modifier.matchParentSize().zIndex(zIndex = 0.5f),
+                    )
+                    ReaderFooterBar(
+                        readerModeState = readerModeState,
+                        footer = gestures.footer,
+                        page = page,
+                        onClick = onShowNextFooter,
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(zIndex = 0.6f),
+                    )
 
-                    ReaderModeState.Loading -> {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .padding(contentPadding)
-                                .fillMaxSize(),
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    is ReaderModeState.Success -> {
-                        ReaderMode(
-                            fontSize = fontSize,
-                            lineHeight = lineHeight,
-                            titleFontSize = titleFontSize,
-                            headlineFont = headlineFont,
-                            bodyFont = bodyFont,
+                    if (readerModeState !is ReaderModeState.Loading || audioState.episode != null) {
+                        ReaderModeFloatingToolbar(
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .offset(y = -ScreenOffset)
+                                .zIndex(1f)
+                                .padding(
+                                    start = 24.dp,
+                                    end = 24.dp,
+                                    bottom = contentPadding.calculateBottomPadding(),
+                                )
+                                .measureToolbar(toolbarHeightPx),
+                            isVisible = buttons.isVisible || audioState.episode != null,
+                            showTextSettings = showTextSettings,
+                            onShowTextSettingsChange = { showTextSettings = it },
+                            expanded = buttons.isExpanded || audioState.episode != null,
+                            audioContent = readerAudioDockContent(
+                                audioState,
+                                audioPlayer,
+                                openAudioExternal,
+                                onOpenEpisode = onOpenAudioEpisode.takeIf {
+                                    readerModeState.getId != audioState.episode?.itemId
+                                },
+                            ),
                             readerModeState = readerModeState,
+                            fontSize = fontSize,
                             openInBrowser = { url ->
                                 if (isValidUrl(url)) {
-                                    browserManager.openUrlWithFavoriteBrowser(url, context)
+                                    browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
                                 }
                             },
-                            onImageClick = { imageUrl ->
-                                if (imageUrl.isNotBlank()) {
-                                    fullscreenImageUrl = imageUrl
-                                }
-                            },
-                            onOpenAudio = openAudioExternal,
-                            isAudioPlaying = audioState.isPlayingItem(readerModeState.readerModeData.id.id),
-                            toolbarHeightPx = toolbarHeightPx,
-                            onPlayAudio = {
-                                audioPlayer.playReaderEpisode(
-                                    readerModeState.readerModeData,
-                                    strings.audioEpisodeUntitled,
+                            onShareClick = { url, title ->
+                                context.openShareSheet(
+                                    title = title,
+                                    url = url,
                                 )
                             },
-                            contentPadding = contentPadding,
-                            navigator = navigator,
-                            themeMode = themeMode,
-                            onExpandToolbar = { toolbarExpanded = true },
-                            onCollapseToolbar = { toolbarExpanded = false },
-                            modifier = Modifier.testTag(
-                                ReaderModeE2eIds.article(readerModeState.readerModeData.id.id),
-                            ),
+                            onArchiveClick = { articleUrl ->
+                                val archiveUrl = getArchiveISUrl(articleUrl)
+                                if (isValidUrl(archiveUrl)) {
+                                    browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
+                                }
+                            },
+                            onCommentsClick = { commentsUrl ->
+                                if (isValidUrl(commentsUrl)) {
+                                    browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
+                                }
+                            },
+                            onFontSizeChange = { newFontSize ->
+                                navigator.evaluateJavaScript(readerFontSizeJs(newFontSize))
+                                onUpdateFontSize(newFontSize)
+                            },
+                            lineHeight = lineHeight,
+                            onLineHeightChange = { newLineHeight ->
+                                navigator.evaluateJavaScript(readerLineHeightJs(newLineHeight))
+                                onUpdateLineHeight(newLineHeight)
+                            },
+                            titleFontSize = titleFontSize,
+                            onTitleFontSizeChange = { newTitleFontSize ->
+                                navigator.evaluateJavaScript(readerTitleFontSizeJs(newTitleFontSize))
+                                onUpdateTitleFontSize(newTitleFontSize)
+                            },
+                            headlineFont = headlineFont,
+                            bodyFont = bodyFont,
+                            onFontFamiliesChange = { headline, body ->
+                                onUpdateHeadlineFont(headline)
+                                onUpdateBodyFont(body)
+                                // Building the script reads uncached font files; a newer choice cancels an older one.
+                                fontScriptJob.value?.cancel()
+                                fontScriptJob.value = fontScriptScope.launch {
+                                    val script = withContext(Dispatchers.Default) {
+                                        readerFontFamilyJs(bodyFont = body, headlineFont = headline)
+                                    }
+                                    navigator.evaluateJavaScript(script)
+                                }
+                            },
+                            onBookmarkClick = onBookmarkClick,
+                            onToggleContentSource = onToggleContentSource,
+                            onListenClick = {
+                                playReaderSpeech(readerModeState, audioPlayer, strings.audioEpisodeUntitled)
+                            },
+                            isPreparingSpeech = audioPlayer.isPreparingSpeechFor(readerModeState, audioState),
+                            isSpeechPlaying = audioPlayer.isSpeechPlayingFor(readerModeState, audioState),
+                            canNavigatePrevious = canNavigatePrevious,
+                            canNavigateNext = canNavigateNext,
+                            onNavigateToPrevious = onNavigateToPrevious,
+                            onNavigateToNext = onNavigateToNext,
+                            articleReportState = articleReportState,
+                            onReportArticle = { readerModeViewModel.requestArticleReport() },
+                        )
+                    }
+
+                    when (readerModeState) {
+                        is ReaderModeState.ContentNotAvailable -> {
+                            ReaderFallbackContent(
+                                url = readerModeState.url,
+                                showingFallbackWebsite = showingFallbackWebsite,
+                                hasAudioPlayer = audioState.episode != null,
+                                toolbarHeightPx = toolbarHeightPx,
+                                contentPadding = contentPadding,
+                                navigator = navigator,
+                                // Only retries a download, so it reuses the browser openDownload used.
+                                openInBrowser = { url ->
+                                    browserManager.openUrlWithFavoriteBrowser(url, context, preferAppHandler = false)
+                                },
+                                openDownload = { url -> browserManager.openUrlWithFavoriteBrowser(url, context) },
+                            )
+                        }
+
+                        ReaderModeState.Loading -> {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .padding(contentPadding)
+                                    .fillMaxSize(),
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+
+                        is ReaderModeState.Success -> {
+                            ReaderMode(
+                                fontSize = fontSize,
+                                lineHeight = lineHeight,
+                                titleFontSize = titleFontSize,
+                                headlineFont = headlineFont,
+                                bodyFont = bodyFont,
+                                readerModeState = readerModeState,
+                                openInBrowser = { url ->
+                                    if (isValidUrl(url)) {
+                                        browserManager.openUrlWithFavoriteBrowser(url, context)
+                                    }
+                                },
+                                onImageClick = { imageUrl ->
+                                    if (imageUrl.isNotBlank()) {
+                                        fullscreenImageUrl = imageUrl
+                                    }
+                                },
+                                onOpenAudio = openAudioExternal,
+                                isAudioPlaying = audioState.isPlayingItem(readerModeState.readerModeData.id.id),
+                                toolbarHeightPx = toolbarHeightPx,
+                                onPlayAudio = {
+                                    audioPlayer.playReaderEpisode(
+                                        readerModeState.readerModeData,
+                                        strings.audioEpisodeUntitled,
+                                    )
+                                },
+                                contentPadding = contentPadding,
+                                navigator = navigator,
+                                themeMode = themeMode,
+                                page = page,
+                                onPageReady = { readyArticleId = readerModeState.readerModeData.id.id },
+                                onExpandToolbar = buttons::onScrollUp,
+                                onCollapseToolbar = buttons::onScrollDown,
+                                modifier = Modifier.testTag(
+                                    ReaderModeE2eIds.article(readerModeState.readerModeData.id.id),
+                                ),
+                            )
+                        }
+                    }
+                    if (hasVerificationMessage) {
+                        ReaderVerificationMessage(
+                            verificationFailed = !verificationState.saveFailed,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = scaffoldPadding.calculateTopPadding())
+                                .onSizeChanged { verificationMessageHeightPx = it.height },
                         )
                     }
                 }
-                if (hasVerificationMessage) {
-                    ReaderVerificationMessage(
-                        verificationFailed = !verificationState.saveFailed,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = scaffoldPadding.calculateTopPadding())
-                            .onSizeChanged { verificationMessageHeightPx = it.height },
-                    )
-                }
-            }
 
-            val measuredToolbarHeightPx by toolbarHeightPx.collectAsStateWithLifecycle()
-            ArticleReportDisclosure(
-                state = articleReportState,
-                onConfirm = { readerModeViewModel.confirmArticleReport() },
-                onCancel = { readerModeViewModel.cancelArticleReport() },
-                onDismissMessage = { readerModeViewModel.dismissArticleReportMessage() },
-                messageBottomPadding = (measuredToolbarHeightPx / LocalDensity.current.density).dp +
-                    contentPadding.calculateBottomPadding() + ScreenOffset,
-            )
+                val measuredToolbarHeightPx by toolbarHeightPx.collectAsStateWithLifecycle()
+                ArticleReportDisclosure(
+                    state = articleReportState,
+                    onConfirm = { readerModeViewModel.confirmArticleReport() },
+                    onCancel = { readerModeViewModel.cancelArticleReport() },
+                    onDismissMessage = { readerModeViewModel.dismissArticleReportMessage() },
+                    messageBottomPadding = (measuredToolbarHeightPx / LocalDensity.current.density).dp +
+                        contentPadding.calculateBottomPadding() + ScreenOffset,
+                )
+            }
         }
 
         ReaderVerificationExplanation(
@@ -403,6 +450,82 @@ internal fun ReaderModeScreen(
     }
 }
 
+@Composable
+private fun rememberPageTurner(
+    page: ReaderPage,
+    percent: Int,
+    footerHeight: Dp,
+    coveredByPlayerPx: StateFlow<Int>?,
+): (up: Boolean) -> Unit {
+    val density = LocalDensity.current
+    val statusBars = WindowInsets.statusBars
+    val navigationBars = WindowInsets.navigationBars
+    val animate = !LocalReduceMotion.current
+    return { up ->
+        val playerPx = coveredByPlayerPx?.value?.let { it + with(density) { ScreenOffset.roundToPx() } } ?: 0
+        page.turnPage(
+            up = up,
+            percent = percent,
+            topInset = statusBars.getTop(density),
+            bottomInset = navigationBars.getBottom(density) + with(density) { footerHeight.roundToPx() } + playerPx,
+            animate = animate,
+        )
+    }
+}
+
+/** The article keeps the room for the toolbar while it is hidden. */
+private fun Modifier.measureToolbar(heightPx: MutableStateFlow<Int>): Modifier =
+    onSizeChanged { if (it.height > 0) heightPx.value = it.height }
+
+/** Keeps the article from running into the clock and the buttons. */
+@Composable
+private fun ReaderScrims(
+    areButtonsVisible: Boolean,
+    audioState: AudioPlaybackState,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        if (!areButtonsVisible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(MaterialTheme.colorScheme.surface),
+            )
+        }
+        if (areButtonsVisible || audioState.episode != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(readerScrimHeight(audioState))
+                    .background(
+                        Brush.easedVerticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.surface,
+                            ),
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+/** Hidden buttons can't be found with a screen reader, so it turns the tap zones off. The footer belongs to them. */
+@Composable
+private fun ReaderGestureSettings.withAccessibleButtons(): ReaderGestureSettings {
+    val context = LocalContext.current
+    val hasScreenReader = remember(context) {
+        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    }
+    val hasTapZones = isTapZonesEnabled && !hasScreenReader
+    return copy(isTapZonesEnabled = hasTapZones, footer = if (hasTapZones) footer else ReaderFooter.HIDDEN)
+}
+
+private fun ReaderGestureSettings.footerHeight(state: ReaderModeState): Dp =
+    if (footer == ReaderFooter.HIDDEN || state !is ReaderModeState.Success) 0.dp else READER_FOOTER_HEIGHT
+
 /** Keeps every scaffold inset and adds the height of the verification or save message above the content. */
 @Composable
 @ReadOnlyComposable
@@ -410,6 +533,7 @@ private fun readerContentPadding(
     scaffoldPadding: PaddingValues,
     messageHeightPx: Int,
     messageVisible: Boolean,
+    footerHeight: Dp,
 ): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     val messageHeight = if (messageVisible) with(LocalDensity.current) { messageHeightPx.toDp() } else 0.dp
@@ -417,7 +541,7 @@ private fun readerContentPadding(
         start = scaffoldPadding.calculateStartPadding(layoutDirection),
         end = scaffoldPadding.calculateEndPadding(layoutDirection),
         top = scaffoldPadding.calculateTopPadding() + messageHeight,
-        bottom = scaffoldPadding.calculateBottomPadding(),
+        bottom = scaffoldPadding.calculateBottomPadding() + footerHeight,
     )
 }
 
@@ -624,6 +748,8 @@ private fun ReaderMode(
     toolbarHeightPx: StateFlow<Int>,
     contentPadding: PaddingValues,
     navigator: WebViewNavigator,
+    page: ReaderPage,
+    onPageReady: () -> Unit,
     onExpandToolbar: () -> Unit,
     onCollapseToolbar: () -> Unit,
     modifier: Modifier = Modifier,
@@ -656,6 +782,7 @@ private fun ReaderMode(
     val latestPlayAudio by rememberUpdatedState(onPlayAudio)
     val latestAudioUrl by rememberUpdatedState(readerModeState.readerModeData.audioUrl)
     val latestOpenImage by rememberUpdatedState(onImageClick)
+    val latestPageReady by rememberUpdatedState(onPageReady)
     val latestExpand by rememberUpdatedState(onExpandToolbar)
     val latestCollapse by rememberUpdatedState(onCollapseToolbar)
 
@@ -678,7 +805,8 @@ private fun ReaderMode(
             titleFontSize = titleFontSize,
             title = readerModeData.title,
             imageUrl = readerModeData.imageUrl,
-            leadingContent = "<div id=\"__feedflow_top_spacer\" style=\"height: ${spacerHeightDp}px;\"></div>",
+            leadingContent = "<div id=\"__feedflow_top_spacer\" style=\"height: ${spacerHeightDp}px;\"></div>" +
+                ReaderPage.SCRIPT,
             siteName = readerModeData.siteName,
             languageTag = readerModeData.languageTag,
             audioBanner = AudioEnclosure.validatedUrl(readerModeData.audioUrl)?.let {
@@ -752,6 +880,13 @@ private fun ReaderMode(
         }
     }
 
+    var articleWebView by remember { mutableStateOf<AndroidWebView?>(null) }
+    TrackReadingEffect(
+        article = readerModeData,
+        isLoaded = state.loadingState is LoadingState.Finished,
+        viewport = { articleWebView?.readingViewport() },
+    )
+
     val density = LocalDensity.current
     val bottomSafeArea = contentPadding.calculateBottomPadding()
     LaunchedEffect(toolbarHeightPx, density, bottomSafeArea, state.loadingState) {
@@ -788,7 +923,11 @@ private fun ReaderMode(
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
                 webView.isVerticalScrollBarEnabled = false
+                articleWebView = webView
+                page.attach(webView)
+                page.onReady = { latestPageReady() }
                 webView.setOnScrollChangeListener { _, _, newScrollY, _, oldScrollY ->
+                    page.onScrolled()
                     val delta = newScrollY - oldScrollY
                     when {
                         delta.toFloat() > thresholdPx -> latestCollapse()
@@ -806,7 +945,10 @@ private fun ReaderMode(
                     scrollEventCount++
                 }
             },
-            onDispose = { webView -> webView.releaseReaderWebView() },
+            onDispose = { webView ->
+                page.detach(webView)
+                webView.releaseReaderWebView()
+            },
         )
 
         if (scrollRange > scrollExtent) {
