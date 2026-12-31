@@ -296,7 +296,11 @@ internal fun ReaderModeScreen(
                                 )
                             },
                             onSaveToWallabagClick = wallabagApp?.let { app ->
-                                { url -> WallabagLauncher.save(context, app, url) }
+                                { url ->
+                                    val isSaved = WallabagLauncher.save(context, app, url)
+                                    readerModeState.getId?.takeIf { isSaved }
+                                        ?.let { readingLog.addSave(FeedItemId(it)) }
+                                }
                             },
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)

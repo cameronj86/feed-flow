@@ -1,5 +1,6 @@
 package com.prof18.feedflow.android.readermode
 
+import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -11,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
@@ -18,6 +20,7 @@ import org.robolectric.Shadows.shadowOf
 class WallabagLauncherTest {
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val activity = Robolectric.buildActivity(Activity::class.java).get()
 
     @Test
     fun `no app without Joey, whatever else takes shared text`() {
@@ -47,7 +50,7 @@ class WallabagLauncherTest {
     fun `saving sends the address straight to the app`() {
         val app = install("fr.gaulupeau.apps.InThePoche.debug")
 
-        assertTrue(WallabagLauncher.save(context, app, URL))
+        assertTrue(WallabagLauncher.save(activity, app, URL))
 
         val intent = shadowOf(context).nextStartedActivity
         assertEquals(app, intent.component)
@@ -59,7 +62,7 @@ class WallabagLauncherTest {
     fun `saving fails when the app is gone`() {
         shadowOf(context).checkActivities(true)
 
-        assertFalse(WallabagLauncher.save(context, ComponentName("gone", SAVE_ACTIVITY), URL))
+        assertFalse(WallabagLauncher.save(activity, ComponentName("gone", SAVE_ACTIVITY), URL))
     }
 
     private fun install(packageName: String, activity: String = SAVE_ACTIVITY): ComponentName {
