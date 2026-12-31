@@ -98,6 +98,9 @@ fun AdaptiveHomeView(
             listState = listState,
             snackbarHostState = snackbarHostState,
             onSearchClick = onSearchClick,
+            onSettingsClick = onSettingsButtonClicked,
+            onFeedSuggestionsClick = onFeedSuggestionsClick,
+            onImportExportClick = onImportExportClick,
             showDrawerMenu = showDrawerMenu,
             isDrawerOpen = isDrawerMenuOpen,
             isDrawerDocked = isDrawerDocked,
@@ -118,9 +121,6 @@ fun AdaptiveHomeView(
     @Composable
     fun DrawerInternal(
         onFeedFilterSelectedLambda: (FeedFilter) -> Unit,
-        onAddFeedClick: () -> Unit,
-        onFeedSuggestionsClick: () -> Unit,
-        onImportExportClick: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
         AndroidDrawer(
@@ -129,11 +129,7 @@ fun AdaptiveHomeView(
             expandedCategoryIds = expandedCategoryIds,
             feedManagementActions = feedManagementActions,
             onFeedFilterSelected = onFeedFilterSelectedLambda,
-            onSettingsClick = onSettingsButtonClicked,
             onReadingStatsClick = onReadingStatsClick,
-            onAddFeedClick = onAddFeedClick,
-            onFeedSuggestionsClick = onFeedSuggestionsClick,
-            onImportExportClick = onImportExportClick,
             listState = drawerListState,
         )
     }
@@ -169,9 +165,6 @@ fun AdaptiveHomeView(
                             )
                         }
                     },
-                    onAddFeedClick = feedManagementActions.onAddFeedClick,
-                    onFeedSuggestionsClick = onFeedSuggestionsClick,
-                    onImportExportClick = onImportExportClick,
                 )
             }
 
@@ -215,24 +208,6 @@ fun AdaptiveHomeView(
                                     0,
                                     reduceMotionEnabled = reduceMotionEnabled,
                                 )
-                            }
-                        },
-                        onAddFeedClick = {
-                            scope.launch {
-                                drawerState.close()
-                                feedManagementActions.onAddFeedClick()
-                            }
-                        },
-                        onFeedSuggestionsClick = {
-                            scope.launch {
-                                drawerState.close()
-                                onFeedSuggestionsClick()
-                            }
-                        },
-                        onImportExportClick = {
-                            scope.launch {
-                                drawerState.close()
-                                onImportExportClick()
                             }
                         },
                     )
