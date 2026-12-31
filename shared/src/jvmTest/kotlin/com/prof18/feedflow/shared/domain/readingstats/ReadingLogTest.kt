@@ -10,7 +10,10 @@ import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.presentation.ReadingStatsViewModel
 import com.prof18.feedflow.shared.test.KoinTestBase
 import com.prof18.feedflow.shared.test.TestDispatcherProvider.testDispatcher
+import com.prof18.feedflow.shared.test.generators.FeedItemGenerator
+import com.prof18.feedflow.shared.test.generators.FeedSourceGenerator
 import com.prof18.feedflow.shared.test.testLogger
+import com.prof18.feedflow.shared.test.toParsedFeedSource
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -248,6 +251,71 @@ class ReadingLogTest : KoinTestBase() {
         val stats = readingLog.getStats(ReadingSource.ALL, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
         assertEquals(1, stats.report.articles)
         assertEquals(SharedReadingStatus("Sync/db", isAvailable = false), stats.sharedStatus)
+    }
+
+    @Test
+    fun `links, saves and reading speed are reported for the period`() = runTest(testDispatcher) {
+        insertFeed("feed", items = listOf("b"))
+        now = at("2026-11-30T12:00")
+        readingLog.addLink(article("a", words = 100))
+        now = at("2026-12-30T12:00")
+        folder.choose("Sync/db")
+        val article = article("b", words = 400)
+        readingLog.addLink(article)
+        readingLog.addSave(article.id)
+        read(article, minutes = 2)
+        read(article("c", words = 500), minutes = 1)
+
+        val month = report(StatsPeriod.MONTH)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.links)
+        assertEquals(ComparedCount(count = 1, articles = 2), month.saves)
+        assertEquals(300, month.wordsPerMinute)
+        assertEquals(ComparedCount(count = 2, articles = 2), report(StatsPeriod.YEAR).links)
+        assertNull(report(StatsPeriod.MONTH, offset = -1).wordsPerMinute)
+
+        val events = ReadingHistory.fromJson(folder.files.getValue(FakeSharedReadingFolder.OWN_FILE)).events
+        assertEquals(listOf("LINK", "LINK", "SAVE", "READ", "READ"), events.map { it.type })
+        assertEquals("https://www.example.com/b", events[2].url)
+        assertEquals("Title of feed", events[2].feed)
+    }
+
+    @Test
+    fun `feeds are unread until something of them was read, saved or followed`() = runTest(testDispatcher) {
+        insertFeed("read", items = listOf("1"))
+        insertFeed("read and renamed", items = listOf("2"))
+        insertFeed("saved", items = listOf("3"))
+        insertFeed("deleted article", items = listOf("4"))
+        insertFeed("few", items = listOf("5"))
+        insertFeed("many", items = listOf("6", "7"))
+        insertFeed("no articles", items = emptyList())
+
+        read(article("1", words = 100), minutes = 1)
+        read(article("2", words = 100).copy(siteName = "Old title"), minutes = 1)
+        readingLog.addSave(FeedItemId("3"))
+        read(article("gone", words = 100).copy(siteName = "Title of deleted article"), minutes = 1)
+
+        val stats = readingLog.getStats(ReadingSource.ALL, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertEquals(listOf("many" to 2, "few" to 1), stats.unreadFeeds.map { it.feed.id to it.articles })
+
+        folder.choose("Sync/db")
+        val joey = readingLog.getStats(ReadingSource.JOEY, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
+        assertTrue(joey.unreadFeeds.isEmpty())
+    }
+
+    private suspend fun insertFeed(id: String, items: List<String>) {
+        val feed = FeedSourceGenerator.feedSource(
+            id = id,
+            title = "Title of $id",
+            url = "https://example.com/$id.xml",
+            category = null,
+        )
+        databaseHelper.insertFeedSource(listOf(feed.toParsedFeedSource()))
+        databaseHelper.insertFeedItems(
+            items.map { item ->
+                FeedItemGenerator.feedItem(id = item, url = "https://www.example.com/$item", feedSource = feed)
+            },
+            lastSyncTimestamp = 0,
+        )
     }
 
     private fun viewModel() =

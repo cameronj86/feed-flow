@@ -86,6 +86,47 @@ class CombinedReadingLogTest {
         assertEquals(listOf(2L, 4L), logs.finished(ReadingSource.ALL).sorted())
     }
 
+    @Test
+    fun `every link counts once for its app, also in unfinished articles`() {
+        val link = event("a", LoggedEvent.LINK, at = 1)
+        val joey = joey(emptyList(), listOf(link, event("a", LoggedEvent.LINK, at = 2)))
+        val logs = listOf(joey, joey, feedFlow(emptyList(), listOf(link)))
+
+        fun links(source: ReadingSource) = logs.combine(source).links.events.map { it.happenedAt }
+        assertEquals(listOf(1L, 1L, 2L), links(ReadingSource.ALL))
+        assertEquals(listOf(1L, 2L), links(ReadingSource.JOEY))
+        assertEquals(listOf(1L), links(ReadingSource.FEEDFLOW))
+        assertEquals(emptyList(), logs.finished(ReadingSource.ALL))
+    }
+
+    @Test
+    fun `an article saved twice counts once`() {
+        val logs = listOf(feedFlow(emptyList(), listOf(save("a", at = 1), save("a", at = 2), save("b", at = 3))))
+
+        assertEquals(listOf(1L, 3L), logs.combine(ReadingSource.ALL).saves.events.map { it.happenedAt })
+        assertEquals(emptyList(), logs.combine(ReadingSource.JOEY).saves.events)
+    }
+
+    @Test
+    fun `links and saves are compared with what was finished since their apps count them`() {
+        fun articles(vararg times: Long) = times.map { session("$it", at = it) } to times.map { read("$it", at = it) }
+        val (joeySessions, joeyReads) = articles(1, 2, 3)
+        val (feedFlowSessions, feedFlowReads) = articles(4, 5, 6)
+        val logs = listOf(
+            joey(joeySessions, joeyReads + event("2", LoggedEvent.LINK, at = 2)),
+            feedFlow(feedFlowSessions, feedFlowReads + listOf(event("5", LoggedEvent.LINK, at = 5), save("6", at = 6))),
+        )
+
+        val all = logs.combine(ReadingSource.ALL)
+        assertEquals(listOf(2L, 3L, 5L, 6L), all.links.finished.map { it.happenedAt })
+        // Joey never saves, and FeedFlow counted from its first link
+        assertEquals(listOf(5L, 6L), all.saves.finished.map { it.happenedAt })
+        assertEquals(listOf(2L, 3L), logs.combine(ReadingSource.JOEY).links.finished.map { it.happenedAt })
+        assertEquals(emptyList(), listOf(joey(joeySessions, joeyReads)).combine(ReadingSource.ALL).links.finished)
+    }
+
+    private fun save(article: String, at: Long) = event(article, LoggedEvent.SAVE, at)
+
     private fun List<ReadingHistory>.finished(source: ReadingSource) = combine(source).finished.map { it.happenedAt }
 
     private fun List<ReadingHistory>.ms(source: ReadingSource) = combine(source).sessions.sumOf { it.activeMs }

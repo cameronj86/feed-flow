@@ -6,11 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.shared.presentation.ReadingStatsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun ReadingStatsScreen(navigateBack: () -> Unit) {
+internal fun ReadingStatsScreen(navigateBack: () -> Unit, onFeedClick: (FeedSource) -> Unit) {
     val viewModel = koinViewModel<ReadingStatsViewModel>()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
 
@@ -32,5 +33,6 @@ internal fun ReadingStatsScreen(navigateBack: () -> Unit) {
         onSourceSelected = viewModel::selectSource,
         onChooseFolderClick = { folderPicker.launch(null) },
         onStopSharingClick = viewModel::stopSharing,
+        onFeedClick = onFeedClick,
     )
 }

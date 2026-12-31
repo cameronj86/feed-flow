@@ -104,6 +104,7 @@ import com.prof18.feedflow.shared.domain.readerLineHeightJs
 import com.prof18.feedflow.shared.domain.readerTitleFontSizeJs
 import com.prof18.feedflow.shared.presentation.ReaderModeViewModel
 import com.prof18.feedflow.shared.presentation.ReaderVerificationState
+import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.utils.getArchiveISUrl
 import com.prof18.feedflow.shared.utils.isValidUrl
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +156,7 @@ internal fun ReaderModeScreen(
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
     val articleReportState by readerModeViewModel.articleReportState.collectAsStateWithLifecycle()
     val browserManager = koinInject<BrowserManager>()
+    val readingLog = koinInject<ReadingLog>()
     val audioPlayer = koinInject<AndroidAudioPlayer>()
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
 
@@ -163,6 +165,10 @@ internal fun ReaderModeScreen(
     val audioUrlOpener = remember(context) { AudioUrlOpener(context::startActivity) }
     val openAudioExternal: (String) -> Unit = { audioUrl ->
         audioPlayer.openExternal(context, audioUrlOpener, audioUrl, strings.audioOpenFailed)
+    }
+    val logLink = {
+        // Like reading, it only counts in reader mode
+        if (readerModeState is ReaderModeState.Success) readingLog.addLink(readerModeState.readerModeData)
     }
     val navigator = rememberWebViewNavigator()
     val fontScriptScope = rememberCoroutineScope()
@@ -279,6 +285,7 @@ internal fun ReaderModeScreen(
                             fontSize = fontSize,
                             openInBrowser = { url ->
                                 if (isValidUrl(url)) {
+                                    logLink()
                                     browserManager.openArticleInBrowser(url, context, preferAppHandler = false)
                                 }
                             },
@@ -294,11 +301,13 @@ internal fun ReaderModeScreen(
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
+                                    logLink()
                                     browserManager.openUrlWithFavoriteBrowser(archiveUrl, context)
                                 }
                             },
                             onCommentsClick = { commentsUrl ->
                                 if (isValidUrl(commentsUrl)) {
+                                    logLink()
                                     browserManager.openUrlWithFavoriteBrowser(commentsUrl, context)
                                 }
                             },
@@ -384,6 +393,7 @@ internal fun ReaderModeScreen(
                                 readerModeState = readerModeState,
                                 openInBrowser = { url ->
                                     if (isValidUrl(url)) {
+                                        logLink()
                                         browserManager.openUrlWithFavoriteBrowser(url, context)
                                     }
                                 },

@@ -8,5 +8,6 @@ internal object ReadingStatsE2eIds {
     const val AMOUNT = "reading_stats_amount"
     const val EARLIER = "reading_stats_earlier"
     const val LATER = "reading_stats_later"
+    const val UNREAD_FEEDS = "reading_stats_unread_feeds"
     const val HEAT_MAP = "reading_stats_heat_map"
 }

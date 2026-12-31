@@ -394,7 +394,10 @@ class MainActivity : BaseThemeActivity() {
                 }
 
                 entry<ReadingStats> {
-                    ReadingStatsScreen(navigateBack = navigateBack)
+                    ReadingStatsScreen(
+                        navigateBack = navigateBack,
+                        onFeedClick = { feedSource -> backStack.add(feedSource.toEditFeed()) },
+                    )
                 }
 
                 entry<Settings> {

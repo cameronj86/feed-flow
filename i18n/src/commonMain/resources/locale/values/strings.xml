@@ -756,6 +756,15 @@
     <string name="reading_stats_categories">What you kept coming back to</string>
     <string name="reading_stats_categories_note">Articles read, by category</string>
     <string name="reading_stats_since">Counting since %s. Only reading in reader mode is counted.</string>
+    <string name="reading_stats_links_opened">Links opened</string>
+    <string name="reading_stats_saved">Saved to Wallabag</string>
+    <string name="reading_stats_speed">Reading speed</string>
+    <string name="reading_stats_words_per_minute">words a minute</string>
+    <string name="reading_stats_per_article">%s per article</string>
+    <string name="reading_stats_one_per_articles">1 for every %s articles</string>
+    <string name="reading_stats_unread_feeds">Feeds you never read</string>
+    <string name="reading_stats_unread_feeds_note">Nothing opened in reader mode since counting started. Tap a feed to edit or delete it.</string>
+    <string name="reading_stats_unread_feeds_all">Show all %s</string>
     <string name="reading_stats_source_joey" translatable="false">Joey</string>
     <string name="reading_stats_source_feedflow" translatable="false">FeedFlow</string>
     <string name="reading_stats_source_all">All</string>
