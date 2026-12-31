@@ -3,8 +3,21 @@ package com.prof18.feedflow.shared.domain.readingstats
 /** Whose reading the stats page shows. */
 enum class ReadingSource { JOEY, FEEDFLOW, ALL }
 
-/** The finished articles and the sessions of one [ReadingSource]. */
-internal class CombinedReadingLog(val sessions: List<LoggedSession>, val finished: List<LoggedEvent>)
+/** The history of one [ReadingSource]. */
+internal class CombinedReadingLog(
+    val sessions: List<LoggedSession>,
+    val finished: List<LoggedEvent>,
+    /** Every link that was opened, whether or not the article was finished. */
+    val links: ComparedEvents,
+    /** Articles saved to Wallabag, each only once. */
+    val saves: ComparedEvents,
+)
+
+/**
+ * @property finished The finished articles to compare [events] with. Leaves out the apps that never log such events,
+ * and what was finished before an app started to log links and saves.
+ */
+internal class ComparedEvents(val events: List<LoggedEvent>, val finished: List<LoggedEvent>)
 
 /**
  * Every app keeps its own time and words. An article counts once, for the app in which it was finished first,
@@ -16,8 +29,9 @@ internal fun List<ReadingHistory>.combine(source: ReadingSource): CombinedReadin
         .distinctBy { Triple(it.app, it.key, it.value.startedAt) }
     val wordsRead = sessions.groupBy { it.key }.mapValues { (_, list) -> list.sumOf { it.value.wordsRead } }
 
-    val finished = flatMap { log -> log.events.map { Entry(log.source, log.keyOf(it.url, it.articleId), it) } }
+    val events = flatMap { log -> log.events.map { Entry(log.source, log.keyOf(it.url, it.articleId), it) } }
         .sortedBy { it.value.happenedAt }
+    val finished = events
         .groupBy { it.key }
         .mapNotNull { (key, events) ->
             val words = wordsRead[key] ?: return@mapNotNull null
@@ -29,9 +43,27 @@ internal fun List<ReadingHistory>.combine(source: ReadingSource): CombinedReadin
         }
 
     fun isIncluded(entry: Entry<*>) = source == ReadingSource.ALL || entry.app == source
+    val links = events.filter { it.value.type == LoggedEvent.LINK }
+        .distinctBy { Triple(it.app, it.key, it.value.happenedAt) }
+    val saves = events.filter { it.value.type == LoggedEvent.SAVE }.distinctBy { it.app to it.key }
+    val countedSince = (links + saves).groupBy { it.app }
+        .mapValues { (_, list) -> list.minOf { it.value.happenedAt } }
+
+    fun compare(entries: List<Entry<LoggedEvent>>): ComparedEvents {
+        val apps = entries.map { it.app }.toSet()
+        return ComparedEvents(
+            events = entries.filter(::isIncluded).map { it.value },
+            finished = finished
+                .filter { isIncluded(it) && it.app in apps && it.value.happenedAt >= countedSince.getValue(it.app) }
+                .map { it.value },
+        )
+    }
+
     return CombinedReadingLog(
         sessions = sessions.filter(::isIncluded).map { it.value },
         finished = finished.filter(::isIncluded).map { it.value },
+        links = compare(links),
+        saves = compare(saves),
     )
 }
 

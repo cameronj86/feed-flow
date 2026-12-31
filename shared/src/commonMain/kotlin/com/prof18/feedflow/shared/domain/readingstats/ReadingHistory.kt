@@ -78,5 +78,11 @@ internal data class LoggedEvent(
 
         /** Only in Joey. */
         const val UNREAD = "UNREAD"
+
+        /** A page was opened elsewhere: a link in the text, the article's website, its comments or an archive. */
+        const val LINK = "LINK"
+
+        /** Only in FeedFlow: the article was saved to Wallabag. */
+        const val SAVE = "SAVE"
     }
 }

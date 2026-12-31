@@ -640,6 +640,12 @@ FROM feed_item
 WHERE content_fetched = 0 AND is_blocked = 0 AND feed_item.url <> ''
 ORDER BY pub_date DESC;
 
+countFeedItemsByFeedSource:
+SELECT feed_source_id, COUNT(*) AS count FROM feed_item GROUP BY feed_source_id;
+
+selectFeedSourceIdsOfItems:
+SELECT DISTINCT feed_source_id FROM feed_item WHERE url_hash IN :urlHashes;
+
 selectFeedItemCategory:
 SELECT feed_source_category.title
 FROM feed_item

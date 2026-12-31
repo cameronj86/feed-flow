@@ -1569,6 +1569,18 @@ class DatabaseHelper(
             }
     }
 
+    suspend fun countFeedItemsByFeedSource(): Map<String, Int> = withContext(backgroundDispatcher) {
+        dbRef.feedItemQueries.countFeedItemsByFeedSource().executeAsList()
+            .associate { it.feed_source_id to it.count.toInt() }
+    }
+
+    /** Items that were deleted are left out. */
+    suspend fun getFeedSourceIdsOfItems(feedItemIds: List<String>): Set<String> = withContext(backgroundDispatcher) {
+        feedItemIds.chunked(SQL_BATCH_SIZE).flatMapTo(mutableSetOf()) { batch ->
+            dbRef.feedItemQueries.selectFeedSourceIdsOfItems(batch).executeAsList()
+        }
+    }
+
     suspend fun getFeedItemCategory(feedItemId: String): String? = withContext(backgroundDispatcher) {
         dbRef.feedItemQueries.selectFeedItemCategory(feedItemId).executeAsOneOrNull()
     }

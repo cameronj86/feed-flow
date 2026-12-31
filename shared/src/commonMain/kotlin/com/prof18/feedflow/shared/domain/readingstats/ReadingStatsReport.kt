@@ -39,7 +39,15 @@ data class ReadingStatsReport(
     val bestDay: Int?,
     val sites: ImmutableList<ReadingCount>,
     val categories: ImmutableList<ReadingCount>,
+    val links: ComparedCount,
+    /** Articles saved to Wallabag. */
+    val saves: ComparedCount,
+    /** Null with less than a minute of reading. */
+    val wordsPerMinute: Int?,
 )
+
+/** How often something was done, and the number of finished articles to compare that with. */
+data class ComparedCount(val count: Int, val articles: Int)
 
 data class ReadingDay(val minutes: Int, val articles: Int)
 
@@ -72,6 +80,15 @@ internal fun createReadingStatsReport(
     val articles = finished.filter { dayOf(it.happenedAt) in days }
     val articlesByDay = articles.groupingBy { dayOf(it.happenedAt) }.eachCount()
 
+    val periodSessions = sessions.filter { dayOf(it.startedAt) in days }
+    val words = periodSessions.sumOf { it.wordsRead }
+    val activeMs = periodSessions.sumOf { it.activeMs }
+
+    fun count(compared: ComparedEvents) = ComparedCount(
+        count = compared.events.count { dayOf(it.happenedAt) in days },
+        articles = compared.finished.count { dayOf(it.happenedAt) in days },
+    )
+
     return ReadingStatsReport(
         period = period,
         firstDay = firstDay,
@@ -81,8 +98,8 @@ internal fun createReadingStatsReport(
         hasLater = offset < 0,
         since = since,
         articles = articles.size,
-        words = sessions.filter { dayOf(it.startedAt) in days }.sumOf { it.wordsRead }.toInt(),
-        minutes = (msByDay.filterKeys { it in days }.values.sum() / MINUTE_MS).toInt(),
+        words = words.toInt(),
+        minutes = (activeMs / MINUTE_MS).toInt(),
         bars = if (period == StatsPeriod.YEAR) {
             val byMonth = articlesByDay.entries.groupBy { LocalDate.fromEpochDays(it.key).month.number }
             (1..MONTHS).map { month -> byMonth[month].orEmpty().sumOf { it.value } }
@@ -102,6 +119,9 @@ internal fun createReadingStatsReport(
             ?.let { it.key - firstDay },
         sites = articles.map { it.domain.orEmpty().removePrefix("www.") }.countByName(limit = MAX_SITES),
         categories = articles.flatMap { it.tags.orEmpty().lines() }.countByName(limit = MAX_CATEGORIES),
+        links = count(log.links),
+        saves = count(log.saves),
+        wordsPerMinute = if (activeMs < MINUTE_MS) null else (words * MINUTE_MS / activeMs).toInt(),
     )
 }
 
