@@ -1,6 +1,6 @@
 # Reading stats
 
-Android logs what was read in reader mode and shows it in **drawer → Reading stats**. Desktop and iOS don't use it.
+Android logs what was read in reader mode and shows it in **drawer → Reading stats** and from the buttons in the reader. Opening it there saves the visit so far and pauses the time until the article is back. Desktop and iOS don't use it.
 
 - **Tracking** (`TrackReadingEffect`): polls the WebView position twice a second while the reader is resumed. One session runs from the moment the text can be read, before its images are loaded, to leaving the article or the app. Reaching the end neither stops the time nor finishes the article. The website fallback and external browsers aren't tracked.
 - **Counting** (`ReadingTracker`): the article is cut into slices, and each slice earns at most the words that could be read at 600 words a minute in the time it was on screen. Time stops counting after three minutes without scrolling. Sessions under five seconds are dropped.

@@ -150,6 +150,7 @@ internal fun ReaderModeScreen(
     gestureSettings: ReaderGestureSettings = ReaderGestureSettings(),
     peekAdjacentArticle: (next: Boolean) -> FeedItem? = { null },
     onToggleFooter: () -> Unit = {},
+    readingStats: @Composable (onClose: () -> Unit) -> Unit = {},
     onGestureSettingsChange: (ReaderGestureSettings) -> Unit = {},
 ) {
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
@@ -176,6 +177,7 @@ internal fun ReaderModeScreen(
     val footerHeight = gestures.footerHeight(readerModeState)
     var showTextSettings by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
     val page = remember { ReaderPage() }
     var readyArticleId by remember { mutableStateOf<String?>(null) }
     val toolbarHeightPx = remember { MutableStateFlow(0) }
@@ -293,6 +295,10 @@ internal fun ReaderModeScreen(
                                 )
                             },
                             onSaveToWallabagClick = saveToWallabag,
+                            onStatsClick = {
+                                readingLog.finishOpenSession()
+                                showStats = true
+                            },
                             // With tap zones, a tap opens them
                             showTextSettingsInMenu = !gestures.isTapZonesEnabled,
                             onArchiveClick = { articleUrl ->
@@ -412,6 +418,7 @@ internal fun ReaderModeScreen(
                                 navigator = navigator,
                                 themeMode = themeMode,
                                 page = page,
+                                isCovered = showStats,
                                 onPageReady = { readyArticleId = readerModeState.readerModeData.id.id },
                                 onExpandToolbar = buttons::onScrollUp,
                                 onCollapseToolbar = buttons::onScrollDown,
@@ -458,6 +465,7 @@ internal fun ReaderModeScreen(
             onSettingsChange = onGestureSettingsChange,
             onDismiss = { showSettings = false },
         )
+        ReaderStatsOverlay(isVisible = showStats, onClose = { showStats = false }, content = readingStats)
         fullscreenImageUrl?.let { imageUrl ->
             FullScreenImageOverlay(
                 imageUrl = imageUrl,
@@ -783,6 +791,7 @@ private fun ReaderMode(
     contentPadding: PaddingValues,
     navigator: WebViewNavigator,
     page: ReaderPage,
+    isCovered: Boolean,
     onPageReady: () -> Unit,
     onExpandToolbar: () -> Unit,
     onCollapseToolbar: () -> Unit,
@@ -918,7 +927,7 @@ private fun ReaderMode(
     SideEffect(state.loadingState) {
         if (state.loadingState is LoadingState.Finished) page.onLaidOut()
     }
-    TrackReadingEffect(article = readerModeData, viewport = page::readingViewport)
+    TrackReadingEffect(article = readerModeData, isPaused = isCovered, viewport = page::readingViewport)
 
     val density = LocalDensity.current
     val bottomSafeArea = contentPadding.calculateBottomPadding()

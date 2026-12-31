@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
@@ -135,6 +136,7 @@ fun ReaderModeFloatingToolbar(
     audioContent: (@Composable () -> Unit)? = null,
     onSaveToWallabagClick: ((String) -> Unit)? = null,
     showTextSettingsInMenu: Boolean = true,
+    onStatsClick: () -> Unit = {},
 ) {
     val strings = LocalFeedFlowStrings.current
     val isDarkTheme = isSystemInDarkTheme()
@@ -162,6 +164,7 @@ fun ReaderModeFloatingToolbar(
     val latestOnToggleContentSource by rememberUpdatedState(onToggleContentSource)
     val latestOnListenClick by rememberUpdatedState(onListenClick)
     val latestOnShowTextSettingsChange by rememberUpdatedState(onShowTextSettingsChange)
+    val latestOnStatsClick by rememberUpdatedState(onStatsClick)
     val latestOnReportArticle by rememberUpdatedState(onReportArticle)
     var isBookmarked by remember(readerModeState) {
         mutableStateOf(readerModeState.getIsBookmarked)
@@ -184,7 +187,10 @@ fun ReaderModeFloatingToolbar(
         bookmarkAction(id, isBookmarked, strings, confirmedBookmarkAction)
     }
     val trailingActions = remember(strings, url, canSaveToWallabag, joeyIcon) {
-        joeyActions(url.takeIf { canSaveToWallabag }, joeyIcon, strings) { latestOnSaveToWallabagClick?.invoke(it) }
+        val joey = joeyActions(url.takeIf { canSaveToWallabag }, joeyIcon, strings) {
+            latestOnSaveToWallabagClick?.invoke(it)
+        }
+        (listOf(statsAction(strings) { latestOnStatsClick() }) + joey).toImmutableList()
     }
     val menuActions = remember(
         readerModeState,
@@ -281,7 +287,7 @@ fun ReaderModeFloatingToolbar(
 
 /**
  * Previous and next stay at the ends, with the bookmark and the menu in the middle. Where that doesn't fit, the
- * buttons next to them move to the top of the menu, the trailing ones first.
+ * buttons next to them move to the top of the menu: first the stats, then Joey, then the browser.
  */
 @Composable
 private fun RibbonLayout(
@@ -298,9 +304,9 @@ private fun RibbonLayout(
     BoxWithConstraints(modifier) {
         val freeSlots = (maxWidth / LocalMinimumInteractiveComponentSize.current).toInt() - FIXED_BUTTONS
         val visibleLeading = leadingActions.take(freeSlots.coerceAtLeast(0))
-        val visibleTrailing = trailingActions.take((freeSlots - visibleLeading.size).coerceAtLeast(0))
+        val visibleTrailing = trailingActions.takeLast((freeSlots - visibleLeading.size).coerceAtLeast(0))
         val allMenuActions = leadingActions.drop(visibleLeading.size) +
-            trailingActions.drop(visibleTrailing.size) + menuActions
+            trailingActions.dropLast(visibleTrailing.size) + menuActions
 
         Row(
             modifier = if (fillAvailableWidth) Modifier.fillMaxWidth() else Modifier,
@@ -441,6 +447,13 @@ private fun browserActions(
         onClick = { onClick(it) },
     )
 }.toImmutableList()
+
+private fun statsAction(strings: FeedFlowStrings, onClick: () -> Unit) = ToolbarAction(
+    icon = Icons.Default.BarChart,
+    label = strings.readingStatsTitle,
+    testTag = ReaderModeE2eIds.STATS_BUTTON,
+    onClick = onClick,
+)
 
 private fun joeyActions(
     url: String?,

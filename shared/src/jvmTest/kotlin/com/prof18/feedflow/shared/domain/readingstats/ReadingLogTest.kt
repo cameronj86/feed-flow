@@ -138,6 +138,21 @@ class ReadingLogTest : KoinTestBase() {
             assertEquals(180_000, sessions().single().active_ms)
         }
 
+    @Test
+    fun `opening the stats saves the visit so far, once`() = runTest(testDispatcher) {
+        val session = readingLog.startSession(article("a", words = 400), WHOLE)
+        timeSource += 2.minutes
+        readingLog.finishOpenSession()
+        assertEquals(2, report(StatsPeriod.WEEK).minutes)
+        assertEquals(1, events("a"))
+
+        timeSource += 1.minutes
+        readingLog.finishOpenSession()
+        session.finish()
+        assertEquals(2, report(StatsPeriod.WEEK).minutes)
+        assertEquals(1, sessions().size)
+    }
+
     /** As the reader reports it: a page turn scrolls 95% of the page, and the position is polled. */
     private fun turnPagesThrough(article: ReaderModeData, wordsPerMinute: Int, wordsPerPage: Int) {
         val words = countWords(article.content).toDouble()

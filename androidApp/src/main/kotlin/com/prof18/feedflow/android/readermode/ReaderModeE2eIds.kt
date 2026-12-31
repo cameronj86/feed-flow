@@ -7,6 +7,7 @@ internal object ReaderModeE2eIds {
     const val BOOKMARK_BUTTON = "reader_bookmark_button"
     const val BROWSER_BUTTON = "reader_browser_button"
     const val SAVE_TO_WALLABAG_BUTTON = "reader_save_to_wallabag_button"
+    const val STATS_BUTTON = "reader_stats_button"
     const val CONTENT_SOURCE_BUTTON = "reader_content_source_button"
     const val FONT_SIZE_BUTTON = "reader_font_size_button"
     const val TTS_BUTTON = "reader_tts_button"

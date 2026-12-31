@@ -20,18 +20,21 @@ import kotlin.time.Duration.Companion.milliseconds
  * It starts once the text can be read. Waiting for the images would leave out the time spent on the first pages.
  * It polls the position instead of listening to scrolls, because the page also gets taller as images load.
  *
+ * @param isPaused while something else covers the article
  * @param viewport null until the text of the article is laid out
  */
 @Composable
 internal fun TrackReadingEffect(
     article: ReaderModeData,
+    isPaused: Boolean,
     viewport: () -> ReadingViewport?,
 ) {
     val readingLog = koinInject<ReadingLog>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentViewport by rememberUpdatedState(viewport)
 
-    LaunchedEffect(article.id, article.content, lifecycle) {
+    LaunchedEffect(article.id, article.content, isPaused, lifecycle) {
+        if (isPaused) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var start = currentViewport()
             while (start == null) {

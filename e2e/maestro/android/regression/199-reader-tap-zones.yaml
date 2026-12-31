@@ -43,6 +43,19 @@ appId: com.prof18.feedflow.debug
 - assertVisible:
     id: reader_settings_sheet
 - back
+- runFlow:
+    when:
+      notVisible:
+        id: reader_stats_button
+    commands:
+      - tapOn:
+          id: reader_more_menu_button
+- tapOn:
+    id: reader_stats_button
+- assertVisible: "Reading stats"
+- back
+- assertVisible:
+    id: reader_article_e2e_large_article_001
 - tapOn:
     point: 80%,50%
 - assertNotVisible:

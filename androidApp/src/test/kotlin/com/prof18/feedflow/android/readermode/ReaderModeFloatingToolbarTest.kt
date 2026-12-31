@@ -58,7 +58,7 @@ class ReaderModeFloatingToolbarTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h800dp")
+    @Config(qualifiers = "w800dp-h1100dp")
     fun `the ribbon goes from previous to next, with the rest behind the menu`() {
         setToolbar(expanded = true, onSaveToWallabagClick = {})
 
@@ -67,6 +67,7 @@ class ReaderModeFloatingToolbarTest {
             ReaderModeE2eIds.BROWSER_BUTTON,
             ReaderModeE2eIds.BOOKMARK_BUTTON,
             ReaderModeE2eIds.MORE_MENU_BUTTON,
+            ReaderModeE2eIds.STATS_BUTTON,
             ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
             ReaderModeE2eIds.NEXT_BUTTON,
         ).map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot().left }
@@ -75,6 +76,17 @@ class ReaderModeFloatingToolbarTest {
         compose.onNodeWithText("Share").assertDoesNotExist()
         compose.onNodeWithTag(ReaderModeE2eIds.MORE_MENU_BUTTON).performClick()
         compose.onNodeWithText("Share").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp")
+    fun `on a phone the stats are in the menu`() {
+        setToolbar(expanded = true, onSaveToWallabagClick = {})
+
+        compose.onNodeWithTag(ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON).assertIsDisplayed()
+        compose.onNodeWithTag(ReaderModeE2eIds.STATS_BUTTON).assertDoesNotExist()
+        compose.onNodeWithTag(ReaderModeE2eIds.MORE_MENU_BUTTON).performClick()
+        compose.onNodeWithTag(ReaderModeE2eIds.STATS_BUTTON).assertIsDisplayed()
     }
 
     @Test

@@ -66,6 +66,11 @@ class ReadingLog internal constructor(
         onFinish = { session -> if (openSession === session) openSession = null },
     ).also { openSession = it }
 
+    /** Saves the visit that is going on right away, so that stats asked for next include it. */
+    fun finishOpenSession() {
+        openSession?.finish()
+    }
+
     /** @param source only makes a difference with a shared folder */
     internal suspend fun getStats(
         source: ReadingSource,

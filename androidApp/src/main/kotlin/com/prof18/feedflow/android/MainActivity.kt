@@ -548,6 +548,12 @@ class MainActivity : BaseThemeActivity() {
                     ReaderModeScreen(
                         gestureSettings = gestureSettings,
                         onToggleFooter = readerModeViewModel::toggleFooter,
+                        readingStats = { onClose ->
+                            ReadingStatsScreen(
+                                navigateBack = onClose,
+                                onFeedClick = { feedSource -> backStack.add(feedSource.toEditFeed()) },
+                            )
+                        },
                         onGestureSettingsChange = readerModeViewModel::updateGestureSettings,
                         peekAdjacentArticle = readerModeViewModel::peekAdjacentArticle,
                         onOpenAudioEpisode = onOpenAudioEpisode,

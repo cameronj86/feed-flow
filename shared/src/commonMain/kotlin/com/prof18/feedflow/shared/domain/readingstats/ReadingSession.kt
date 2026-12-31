@@ -13,6 +13,7 @@ class ReadingSession internal constructor(
     private val onFinish: (ReadingSession) -> Unit = {},
 ) {
     private val tracker = ReadingTracker(now = 0, viewport = viewport)
+    private var isFinished = false
 
     internal val activeMs: Long get() = tracker.activeMsAt(elapsedMs())
 
@@ -20,7 +21,10 @@ class ReadingSession internal constructor(
 
     fun onViewport(viewport: ReadingViewport) = tracker.onViewport(elapsedMs(), viewport)
 
+    /** Only the first call counts. */
     fun finish() {
+        if (isFinished) return
+        isFinished = true
         onFinish(this)
         tracker.stop(elapsedMs())
         if (tracker.activeMs >= MIN_DURATION_MS) save(FinishedReadingSession(article, startedAt, tracker))
