@@ -171,7 +171,7 @@ internal fun ReaderModeScreen(
     val fontScriptJob = remember { mutableStateOf<Job?>(null) }
     val showingFallbackWebsite = readerModeState.showsFallbackWebsite(verificationState)
     var fullscreenImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    val saveToWallabag = saveToWallabagAction(readerModeState.getId)
+    val saveToWallabag = rememberSaveToWallabagAction(readerModeState.getId)
     val gestures = gestureSettings.withAccessibleButtons()
     val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
     val footerHeight = gestures.footerHeight(readerModeState)
@@ -475,13 +475,18 @@ internal fun ReaderModeScreen(
     }
 }
 
-/** Null without an app to save to. */
+/**
+ * Null without an app to save to.
+ *
+ * Not a [ReadOnlyComposable]: Compose remembers the lambda, which needs a group of its own because the article is
+ * only there once it has loaded. Without one, the state remembered after it is mixed up and the reader crashes.
+ */
 @Composable
-@ReadOnlyComposable
-private fun saveToWallabagAction(articleId: String?): ((url: String) -> Unit)? {
+private fun rememberSaveToWallabagAction(articleId: String?): ((url: String) -> Unit)? {
     val saveToJoey = LocalSaveToJoey.current
-    if (saveToJoey == null || articleId == null) return null
-    return { url -> saveToJoey(FeedItemId(articleId), url) }
+    return remember(saveToJoey, articleId) {
+        if (saveToJoey == null || articleId == null) null else { url -> saveToJoey(FeedItemId(articleId), url) }
+    }
 }
 
 @Composable
