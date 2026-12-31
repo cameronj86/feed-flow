@@ -16,4 +16,4 @@ To change this, go to **Settings → Reading behavior** (on desktop, **Settings 
 
 To keep one feed unread while you scroll, open its settings and turn on **Keep unread when scrolling**.
 
-The last few articles can't scroll out of the list, so use **Mark all as read** at the end of the list or in the menu.
+The last few articles can't scroll out of the list. When you move on to the next feed from the end of the list, they're marked as read too. Otherwise, use **Mark all as read** at the end of the list or in the menu.

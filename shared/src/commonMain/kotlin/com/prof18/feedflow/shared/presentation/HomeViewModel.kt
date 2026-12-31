@@ -121,6 +121,7 @@ class HomeViewModel internal constructor(
 
     private val scrollReadTracker = ScrollReadTracker()
     private val pendingScrollReadIds = mutableSetOf<FeedItemId>()
+    private var lastVisibleFeedItems: List<VisibleFeedItem> = emptyList()
     private val keepUnreadOnScrollFeedSourceIds: StateFlow<Set<String>> =
         feedSourcesRepository.getKeepUnreadOnScrollFeedSourceIds()
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -340,6 +341,10 @@ class HomeViewModel internal constructor(
     }
 
     fun onVisibleFeedItemsChanged(visibleItems: List<VisibleFeedItem>) {
+        // Empty snapshots are transient, and the UI reports only changes, so this survives tracker resets.
+        if (visibleItems.isNotEmpty()) {
+            lastVisibleFeedItems = visibleItems
+        }
         if (!settingsRepository.markFeedAsReadWhenScrollingFlow.value) {
             flushScrollReadStateInBackground()
             return
@@ -684,6 +689,14 @@ class HomeViewModel internal constructor(
     fun onNavigateToNextFeed() {
         when (val nextFeed = nextFeedPreviewState.value) {
             is NextFeedPreviewState.NextFeedPreviewEnabledState -> {
+                // The articles at the end of the list can't scroll out of it: moving on is what passes them.
+                if (settingsRepository.markFeedAsReadWhenScrollingFlow.value) {
+                    pendingScrollReadIds += unreadItemsOnScreen(
+                        visibleItems = lastVisibleFeedItems,
+                        feedItems = feedState.value,
+                        excludedFeedSourceIds = keepUnreadOnScrollFeedSourceIds.value,
+                    )
+                }
                 onFeedFilterSelected(selectedFeedFilter = nextFeed.feedFilter)
             }
             is NextFeedPreviewState.NextFeedPreviewDisabledState -> {}
