@@ -13,6 +13,6 @@ Only articles opened in reader mode count, and only while they are on screen. An
 
 The history stays on your device, unless you choose a shared folder.
 
-To combine it with the history of the Joey app, or of FeedFlow on your other devices, scroll to the end of **Reading stats** and tap **Choose folder**. FeedFlow saves its history there after every article, and counts the ones that the other apps and devices save in the same folder. A tool such as Syncthing can keep that folder the same on all of them. Then switch between **Joey**, **FeedFlow** and **All** at the top. An article you read in both apps counts once, for the app where you finished it first.
+To combine it with the history of the Joey app, or of FeedFlow on your other devices, scroll to the end of **Reading stats** and tap **Choose folder**. FeedFlow saves its history there after every article, and counts the ones that the other apps and devices save in the same folder. A tool such as Syncthing can keep that folder the same on all of them. Then switch between **FeedFlow**, **Joey** and **All** at the top. An article you read in both apps counts once, for the app where you finished it first.
 
 **Stop sharing** leaves the file in the folder, so delete it yourself if you no longer want it there.

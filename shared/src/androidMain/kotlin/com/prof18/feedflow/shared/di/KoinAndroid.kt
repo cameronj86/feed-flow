@@ -265,7 +265,6 @@ internal actual fun getPlatformModule(appEnvironment: AppEnvironment): Module = 
         ReadingStatsViewModel(
             readingLog = get(),
             folder = get(),
-            settingsRepository = get(),
             firstDayOfWeek = { WeekFields.of(Locale.getDefault()).firstDayOfWeek.value },
         )
     }
