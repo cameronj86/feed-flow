@@ -102,9 +102,9 @@ import com.prof18.feedflow.shared.domain.readerFontFamilyJs
 import com.prof18.feedflow.shared.domain.readerFontSizeJs
 import com.prof18.feedflow.shared.domain.readerLineHeightJs
 import com.prof18.feedflow.shared.domain.readerTitleFontSizeJs
+import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.presentation.ReaderModeViewModel
 import com.prof18.feedflow.shared.presentation.ReaderVerificationState
-import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.shared.utils.getArchiveISUrl
 import com.prof18.feedflow.shared.utils.isValidUrl
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +175,7 @@ internal fun ReaderModeScreen(
     val fontScriptJob = remember { mutableStateOf<Job?>(null) }
     val showingFallbackWebsite = readerModeState.showsFallbackWebsite(verificationState)
     var fullscreenImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    val wallabagApp = remember(context, readerModeState.getId) { WallabagLauncher.findApp(context) }
+    val saveToWallabag = rememberSaveToWallabag(readerModeState.getId)
     val gestures = gestureSettings.withAccessibleButtons()
     val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
     val footerHeight = gestures.footerHeight(readerModeState)
@@ -295,13 +295,7 @@ internal fun ReaderModeScreen(
                                     url = url,
                                 )
                             },
-                            onSaveToWallabagClick = wallabagApp?.let { app ->
-                                { url ->
-                                    val isSaved = WallabagLauncher.save(context, app, url)
-                                    readerModeState.getId?.takeIf { isSaved }
-                                        ?.let { readingLog.addSave(FeedItemId(it)) }
-                                }
-                            },
+                            onSaveToWallabagClick = saveToWallabag,
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
@@ -465,6 +459,18 @@ internal fun ReaderModeScreen(
                 onDismiss = { fullscreenImageUrl = null },
             )
         }
+    }
+}
+
+/** Null without an app to save to. */
+@Composable
+private fun rememberSaveToWallabag(articleId: String?): ((url: String) -> Unit)? {
+    val context = LocalContext.current
+    val readingLog = koinInject<ReadingLog>()
+    return remember(context, readingLog, articleId) {
+        val app = WallabagLauncher.findApp(context)
+        if (app == null || articleId == null) return@remember null
+        { url -> if (WallabagLauncher.save(context, app, url)) readingLog.addSave(FeedItemId(articleId)) }
     }
 }
 

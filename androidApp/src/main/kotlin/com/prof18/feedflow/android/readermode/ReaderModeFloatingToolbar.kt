@@ -200,16 +200,7 @@ fun ReaderModeFloatingToolbar(
                         onClick = { latestOpenInBrowser(url) },
                     ),
                 )
-                if (canSaveToWallabag) {
-                    add(
-                        ToolbarAction(
-                            icon = Icons.Default.MoveToInbox,
-                            label = strings.readerModeSaveToWallabag,
-                            testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
-                            onClick = { latestOnSaveToWallabagClick?.invoke(url) },
-                        ),
-                    )
-                }
+                addWallabagAction(canSaveToWallabag, strings) { latestOnSaveToWallabagClick?.invoke(url) }
                 add(
                     ToolbarAction(
                         icon = Icons.Default.Share,
@@ -630,6 +621,23 @@ private fun Modifier.toolbarTooltipE2eTag(): Modifier =
 @Composable
 private fun readerToolbarShape(hasAudio: Boolean): Shape =
     if (hasAudio) RoundedCornerShape(28.dp) else FloatingToolbarDefaults.ContainerShape
+
+private fun MutableList<ToolbarAction>.addWallabagAction(
+    canSave: Boolean,
+    strings: FeedFlowStrings,
+    onClick: () -> Unit,
+) {
+    if (canSave) {
+        add(
+            ToolbarAction(
+                icon = Icons.Default.MoveToInbox,
+                label = strings.readerModeSaveToWallabag,
+                testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+                onClick = onClick,
+            ),
+        )
+    }
+}
 
 private fun MutableList<ToolbarAction>.addReportAction(
     state: ArticleReportUiState,
