@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +28,7 @@ import com.prof18.feedflow.android.ui.components.ConfirmationDialog
 import com.prof18.feedflow.android.ui.home.components.ShareCommentsIcon
 import com.prof18.feedflow.android.ui.icons.BookmarkIcon
 import com.prof18.feedflow.android.ui.icons.BookmarkOffIcon
+import com.prof18.feedflow.android.ui.icons.FeedSettings
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.core.model.ArticleOpenMode
@@ -123,7 +123,7 @@ internal fun FeedItemContextMenu(
 
         DropdownMenuItem(
             text = { Text(LocalFeedFlowStrings.current.openFeedSettings) },
-            leadingIcon = { Icon(imageVector = Icons.Default.Settings, contentDescription = null) },
+            leadingIcon = { Icon(imageVector = FeedSettings, contentDescription = null) },
             onClick = {
                 onOpenFeedSettings(feedItem.feedSource)
                 closeMenu()

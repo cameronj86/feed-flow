@@ -16,6 +16,4 @@ appId: com.prof18.feedflow.debug
 - assertVisible: "Refresh feeds"
 - tapOn: "Open another feed"
 - assertVisible:
-    id: drawer_settings_button
-- assertVisible:
     id: drawer_timeline

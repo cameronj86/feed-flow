@@ -8,9 +8,7 @@ appId: com.prof18.feedflow.debug
 - tapOn:
     id: e2e_open_app
 - tapOn:
-    id: drawer_menu_button
-- tapOn:
-    id: drawer_settings_button
+    id: home_settings_button
 - scrollUntilVisible:
     element:
       id: settings_blocked_words
@@ -32,6 +30,8 @@ appId: com.prof18.feedflow.debug
 - tapOn:
     id: settings_back_button
 - tapOn:
+    id: drawer_menu_button
+- tapOn:
     id: drawer_timeline
     optional: true
 - tapOn:
@@ -46,9 +46,7 @@ appId: com.prof18.feedflow.debug
 - tapOn:
     id: search_back_button
 - tapOn:
-    id: drawer_menu_button
-- tapOn:
-    id: drawer_settings_button
+    id: home_settings_button
 - scrollUntilVisible:
     element:
       id: settings_blocked_words
@@ -67,6 +65,8 @@ appId: com.prof18.feedflow.debug
     id: settings_back_button
 - tapOn:
     id: settings_back_button
+- tapOn:
+    id: drawer_menu_button
 - tapOn:
     id: drawer_timeline
     optional: true

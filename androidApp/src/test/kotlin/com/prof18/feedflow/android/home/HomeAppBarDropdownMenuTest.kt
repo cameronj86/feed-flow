@@ -113,6 +113,7 @@ class HomeAppBarDropdownMenuTest {
                 isSyncUploadRequired = false,
                 onBackupClick = {},
                 onViewOptionsClick = {},
+                onAddFeedClick = {},
             )
         }
     }

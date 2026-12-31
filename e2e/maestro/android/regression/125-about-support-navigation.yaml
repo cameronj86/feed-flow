@@ -6,9 +6,7 @@ appId: com.prof18.feedflow.debug
 - tapOn:
     id: e2e_open_app
 - tapOn:
-    id: drawer_menu_button
-- tapOn:
-    id: drawer_settings_button
+    id: home_settings_button
 - scrollUntilVisible:
     element: "About & help"
     direction: DOWN

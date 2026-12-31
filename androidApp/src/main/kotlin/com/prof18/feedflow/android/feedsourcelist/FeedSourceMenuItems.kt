@@ -9,7 +9,6 @@ import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.prof18.feedflow.android.ui.icons.FeedSettings
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.core.model.FeedSource
@@ -55,7 +55,7 @@ internal fun ColumnScope.FeedSourceMenuItems(
         }
     }
 
-    FeedSourceMenuItem(strings.openFeedSettings, Icons.Default.Settings) {
+    FeedSourceMenuItem(strings.openFeedSettings, FeedSettings) {
         hideMenu()
         onEditFeed()
     }
