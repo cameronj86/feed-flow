@@ -201,7 +201,7 @@ class HomeViewModelFeedSelectionTest : KoinTestBase() {
         pageSize = 10,
         showReadItems = true,
         sortOrder = FeedOrder.NEWEST_FIRST,
-    ).map { it.url_hash }
+    ).map { it.url_hash }.sorted()
 
     private fun HomeViewModel.nextFeedTitle(): String? =
         (nextFeedPreviewState.value as? NextFeedPreviewState.NextFeedPreviewEnabledState)?.title
