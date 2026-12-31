@@ -16,10 +16,13 @@ import com.prof18.feedflow.core.model.ReaderGestureSettings
 /** The reader's part of Settings → Reading behavior, without leaving the article. */
 @Composable
 internal fun ReaderSettingsSheet(
+    isVisible: Boolean,
     settings: ReaderGestureSettings,
     onSettingsChange: (ReaderGestureSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (!isVisible) return
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

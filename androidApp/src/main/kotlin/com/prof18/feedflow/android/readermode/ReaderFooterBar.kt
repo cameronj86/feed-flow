@@ -35,8 +35,8 @@ import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeState
-import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import com.prof18.feedflow.i18n.FeedFlowStrings
+import com.prof18.feedflow.shared.domain.readingstats.ReadingLog
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

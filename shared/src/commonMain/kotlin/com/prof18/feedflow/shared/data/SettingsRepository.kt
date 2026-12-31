@@ -17,7 +17,6 @@ import com.prof18.feedflow.core.model.appDefaultArticleOpenMode
 import com.prof18.feedflow.core.model.resolveWith
 import com.prof18.feedflow.core.utils.BrowserIds
 import com.prof18.feedflow.shared.domain.model.SyncPeriod
-import com.prof18.feedflow.shared.domain.readingstats.ReadingSource
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -388,15 +387,6 @@ class SettingsRepository(
         readerGestureSettingsMutableState.value = value
     }
 
-    internal fun getReadingStatsSource(): ReadingSource =
-        settings.getStringOrNull(SettingsFields.READING_STATS_SOURCE.name)
-            ?.let { name -> ReadingSource.entries.firstOrNull { it.name == name } }
-            ?: ReadingSource.ALL
-
-    internal fun setReadingStatsSource(value: ReadingSource) {
-        settings[SettingsFields.READING_STATS_SOURCE.name] = value.name
-    }
-
     /** The URI of the folder that reading histories are shared through. */
     internal fun getReadingStatsFolder(): String? =
         settings.getStringOrNull(SettingsFields.READING_STATS_FOLDER.name)
@@ -572,6 +562,5 @@ private enum class SettingsFields {
     READER_FOOTER_VISIBLE,
     READER_FOOTER_FIRST_STAT,
     READER_FOOTER_SECOND_STAT,
-    READING_STATS_SOURCE,
     READING_STATS_FOLDER,
 }

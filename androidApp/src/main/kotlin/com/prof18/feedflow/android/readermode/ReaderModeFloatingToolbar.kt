@@ -70,6 +70,7 @@ import com.prof18.feedflow.android.ui.utils.exposeTestTagsAsResourceIds
 import com.prof18.feedflow.core.model.ArticleReportUiState
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ShownContentSource
 import com.prof18.feedflow.i18n.FeedFlowStrings
@@ -83,18 +84,6 @@ private data class ToolbarAction(
     val isSelected: Boolean? = null,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
-)
-
-private fun contentSourceToolbarAction(
-    shownContentSource: ShownContentSource,
-    strings: FeedFlowStrings,
-    onClick: () -> Unit,
-): ToolbarAction = ToolbarAction(
-    icon = Icons.Default.RssFeed,
-    label = strings.readerContentSourceFeed,
-    testTag = ReaderModeE2eIds.CONTENT_SOURCE_BUTTON,
-    isSelected = shownContentSource == ShownContentSource.FEED,
-    onClick = onClick,
 )
 
 private fun speechToolbarAction(
@@ -160,8 +149,7 @@ fun ReaderModeFloatingToolbar(
         null
     }
 
-    // URL-less items (shown from feed content) have a blank url; hide URL-dependent actions.
-    val url = readerModeState.getUrl?.takeIf { it.isNotBlank() }
+    val url = readerModeState.shareableUrl()
     val id = readerModeState.getId
     val latestOpenInBrowser by rememberUpdatedState(openInBrowser)
     val latestOnShareClick by rememberUpdatedState(onShareClick)
@@ -188,114 +176,33 @@ fun ReaderModeFloatingToolbar(
     val isContentVisible = expanded && readerModeState !is ReaderModeState.Loading
 
     // Built regardless of isContentVisible, so that AnimatedVisibility can animate the exit
-    val leadingActions = remember(readerModeState, strings, url) {
-        buildList {
-            if (readerModeState !is ReaderModeState.Loading && url != null) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.Language,
-                        label = strings.readerModeBrowserButtonContentDescription,
-                        testTag = ReaderModeE2eIds.BROWSER_BUTTON,
-                        onClick = { latestOpenInBrowser(url) },
-                    ),
-                )
-            }
-        }
-            .toImmutableList()
+    val leadingActions = remember(strings, url) {
+        browserActions(url, strings) { latestOpenInBrowser(it) }
     }
     val bookmarkAction = remember(id, isBookmarked, strings, confirmedBookmarkAction) {
-        id?.let {
-            ToolbarAction(
-                icon = if (isBookmarked) BookmarkOffIcon else BookmarkIcon,
-                label = if (isBookmarked) strings.menuRemoveFromBookmark else strings.menuAddToBookmark,
-                testTag = ReaderModeE2eIds.BOOKMARK_BUTTON,
-                onClick = { confirmedBookmarkAction(FeedItemId(id), !isBookmarked) },
-            )
-        }
+        bookmarkAction(id, isBookmarked, strings, confirmedBookmarkAction)
     }
-    val trailingActions = remember(readerModeState, strings, url, canSaveToWallabag, joeyIcon) {
-        buildList {
-            if (readerModeState !is ReaderModeState.Loading && url != null && canSaveToWallabag) {
-                add(
-                    ToolbarAction(
-                        icon = joeyIcon,
-                        label = strings.readerModeSaveToJoey,
-                        testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
-                        onClick = { latestOnSaveToWallabagClick?.invoke(url) },
-                    ),
-                )
-            }
-        }
-            .toImmutableList()
+    val trailingActions = remember(strings, url, canSaveToWallabag, joeyIcon) {
+        joeyActions(url.takeIf { canSaveToWallabag }, joeyIcon, strings) { latestOnSaveToWallabagClick?.invoke(it) }
     }
-
-    val shownContentSource = (readerModeState as? ReaderModeState.Success)?.readerModeData?.shownContentSource
-    val canToggleContentSource =
-        (readerModeState as? ReaderModeState.Success)?.readerModeData?.canToggleContentSource == true
     val menuActions = remember(
         readerModeState,
         strings,
         url,
-        shownContentSource,
         isPreparingSpeech,
         isSpeechPlaying,
         articleReportState,
         showTextSettingsInMenu,
     ) {
+        val article = (readerModeState as? ReaderModeState.Success)?.readerModeData
         buildList {
-            if (readerModeState !is ReaderModeState.Loading && url != null) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.Share,
-                        label = strings.menuShare,
-                        onClick = {
-                            val title = (readerModeState as? ReaderModeState.Success)?.readerModeData?.title
-                            latestOnShareClick(url, title)
-                        },
-                    ),
-                )
-            }
-            if (readerModeState is ReaderModeState.Success) {
-                readerModeState.readerModeData.commentsUrl?.let { commentsUrl ->
-                    add(
-                        ToolbarAction(
-                            icon = Icons.AutoMirrored.Filled.Comment,
-                            label = strings.readerModeCommentsButtonContentDescription,
-                            onClick = { latestOnCommentsClick(commentsUrl) },
-                        ),
-                    )
-                }
-            }
-            if (url != null) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Default.LockOpen,
-                        label = strings.readerModeArchiveButton,
-                        onClick = { latestOnArchiveClick(url) },
-                    ),
-                )
-            }
-            if (readerModeState is ReaderModeState.Success) {
+            if (url != null) addShareAction(strings) { latestOnShareClick(url, article?.title) }
+            article?.commentsUrl?.let { addCommentsAction(strings) { latestOnCommentsClick(it) } }
+            if (url != null) addArchiveAction(strings) { latestOnArchiveClick(url) }
+            if (article != null) {
                 add(speechToolbarAction(isPreparingSpeech, isSpeechPlaying, strings) { latestOnListenClick() })
-            }
-            if (readerModeState is ReaderModeState.Success && showTextSettingsInMenu) {
-                add(
-                    ToolbarAction(
-                        icon = Icons.Outlined.TextFields,
-                        label = strings.readerModeTextSettings,
-                        testTag = ReaderModeE2eIds.FONT_SIZE_BUTTON,
-                        onClick = { latestOnShowTextSettingsChange(true) },
-                    ),
-                )
-            }
-            if (shownContentSource != null && canToggleContentSource) {
-                add(
-                    contentSourceToolbarAction(
-                        shownContentSource = shownContentSource,
-                        strings = strings,
-                        onClick = { latestOnToggleContentSource() },
-                    ),
-                )
+                if (showTextSettingsInMenu) addTextSettingsAction(strings) { latestOnShowTextSettingsChange(true) }
+                addContentSourceAction(article, strings) { latestOnToggleContentSource() }
             }
             addReportAction(articleReportState, strings) { latestOnReportArticle() }
         }
@@ -520,6 +427,98 @@ private fun Modifier.toolbarTooltipE2eTag(): Modifier =
 @Composable
 private fun readerToolbarShape(hasAudio: Boolean): Shape =
     if (hasAudio) RoundedCornerShape(28.dp) else FloatingToolbarDefaults.ContainerShape
+
+/** URL-less items (shown from feed content) have a blank url, and no actions that need one. */
+private fun ReaderModeState.shareableUrl(): String? =
+    getUrl?.takeIf { it.isNotBlank() && this !is ReaderModeState.Loading }
+
+private fun browserActions(
+    url: String?,
+    strings: FeedFlowStrings,
+    onClick: (String) -> Unit,
+): ImmutableList<ToolbarAction> = listOfNotNull(url).map {
+    ToolbarAction(
+        icon = Icons.Default.Language,
+        label = strings.readerModeBrowserButtonContentDescription,
+        testTag = ReaderModeE2eIds.BROWSER_BUTTON,
+        onClick = { onClick(it) },
+    )
+}.toImmutableList()
+
+private fun joeyActions(
+    url: String?,
+    icon: ImageVector,
+    strings: FeedFlowStrings,
+    onClick: (String) -> Unit,
+): ImmutableList<ToolbarAction> = listOfNotNull(url).map {
+    ToolbarAction(
+        icon = icon,
+        label = strings.readerModeSaveToJoey,
+        testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+        onClick = { onClick(it) },
+    )
+}.toImmutableList()
+
+private fun bookmarkAction(
+    id: String?,
+    isBookmarked: Boolean,
+    strings: FeedFlowStrings,
+    onBookmarkClick: (FeedItemId, Boolean) -> Unit,
+): ToolbarAction? = id?.let {
+    ToolbarAction(
+        icon = if (isBookmarked) BookmarkOffIcon else BookmarkIcon,
+        label = if (isBookmarked) strings.menuRemoveFromBookmark else strings.menuAddToBookmark,
+        testTag = ReaderModeE2eIds.BOOKMARK_BUTTON,
+        onClick = { onBookmarkClick(FeedItemId(id), !isBookmarked) },
+    )
+}
+
+private fun MutableList<ToolbarAction>.addShareAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(ToolbarAction(icon = Icons.Default.Share, label = strings.menuShare, onClick = onClick))
+}
+
+private fun MutableList<ToolbarAction>.addCommentsAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(
+        ToolbarAction(
+            icon = Icons.AutoMirrored.Filled.Comment,
+            label = strings.readerModeCommentsButtonContentDescription,
+            onClick = onClick,
+        ),
+    )
+}
+
+private fun MutableList<ToolbarAction>.addArchiveAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(ToolbarAction(icon = Icons.Default.LockOpen, label = strings.readerModeArchiveButton, onClick = onClick))
+}
+
+private fun MutableList<ToolbarAction>.addTextSettingsAction(strings: FeedFlowStrings, onClick: () -> Unit) {
+    add(
+        ToolbarAction(
+            icon = Icons.Outlined.TextFields,
+            label = strings.readerModeTextSettings,
+            testTag = ReaderModeE2eIds.FONT_SIZE_BUTTON,
+            onClick = onClick,
+        ),
+    )
+}
+
+private fun MutableList<ToolbarAction>.addContentSourceAction(
+    article: ReaderModeData,
+    strings: FeedFlowStrings,
+    onClick: () -> Unit,
+) {
+    if (article.canToggleContentSource) {
+        add(
+            ToolbarAction(
+                icon = Icons.Default.RssFeed,
+                label = strings.readerContentSourceFeed,
+                testTag = ReaderModeE2eIds.CONTENT_SOURCE_BUTTON,
+                isSelected = article.shownContentSource == ShownContentSource.FEED,
+                onClick = onClick,
+            ),
+        )
+    }
+}
 
 private fun MutableList<ToolbarAction>.addReportAction(
     state: ArticleReportUiState,

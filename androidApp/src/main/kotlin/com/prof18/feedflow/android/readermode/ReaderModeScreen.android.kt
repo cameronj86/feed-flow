@@ -453,13 +453,12 @@ internal fun ReaderModeScreen(
                 onVerifyWebsite()
             },
         )
-        if (showSettings) {
-            ReaderSettingsSheet(
-                settings = gestureSettings,
-                onSettingsChange = onGestureSettingsChange,
-                onDismiss = { showSettings = false },
-            )
-        }
+        ReaderSettingsSheet(
+            isVisible = showSettings,
+            settings = gestureSettings,
+            onSettingsChange = onGestureSettingsChange,
+            onDismiss = { showSettings = false },
+        )
         fullscreenImageUrl?.let { imageUrl ->
             FullScreenImageOverlay(
                 imageUrl = imageUrl,

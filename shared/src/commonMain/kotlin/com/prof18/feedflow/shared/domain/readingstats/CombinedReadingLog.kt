@@ -1,7 +1,7 @@
 package com.prof18.feedflow.shared.domain.readingstats
 
-/** Whose reading the stats page shows. */
-enum class ReadingSource { JOEY, FEEDFLOW, ALL }
+/** Whose reading the stats page shows, this app first. */
+enum class ReadingSource { FEEDFLOW, JOEY, ALL }
 
 /** The history of one [ReadingSource]. */
 internal class CombinedReadingLog(
