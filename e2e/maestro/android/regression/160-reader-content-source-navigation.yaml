@@ -20,16 +20,19 @@ androidWebViewHierarchy: devtools
 - assertVisible: "E2E cached reader content loaded from the seed fixture."
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
+- tapOn:
+    id: reader_more_menu_button
 - assertVisible:
     id: reader_content_source_button
-    checked: false
 - takeScreenshot: reader-rss-inactive
 - tapOn:
     id: reader_content_source_button
+- tapOn:
+    id: reader_more_menu_button
 - assertVisible:
     id: reader_content_source_button
-    checked: true
 - takeScreenshot: reader-rss-active
+- back
 - setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible: "This article ships no link at all.*"
@@ -37,10 +40,9 @@ androidWebViewHierarchy: devtools
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
 - tapOn:
+    id: reader_more_menu_button
+- tapOn:
     id: reader_content_source_button
-- assertVisible:
-    id: reader_content_source_button
-    checked: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd
 - extendedWaitUntil:

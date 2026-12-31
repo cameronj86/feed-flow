@@ -2,6 +2,8 @@ package com.prof18.feedflow.android.readermode
 
 internal object ReaderModeE2eIds {
     const val BACK_BUTTON = "reader_back_button"
+    const val SETTINGS_BUTTON = "reader_settings_button"
+    const val SETTINGS_SHEET = "reader_settings_sheet"
     const val BOOKMARK_BUTTON = "reader_bookmark_button"
     const val BROWSER_BUTTON = "reader_browser_button"
     const val SAVE_TO_WALLABAG_BUTTON = "reader_save_to_wallabag_button"

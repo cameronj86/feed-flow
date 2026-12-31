@@ -19,6 +19,6 @@ The stats page can combine this history with that of [Joey](https://github.com/c
 - **Reading** (`SharedReadingLogs`): every other `.json` file whose name starts with `joey` or `feedflow`. The page names the ones it can't read.
 - **Matching** (`articleKey`): `article_id` differs between the apps, so articles match by URL, without the scheme, `www.`, fragment, trailing slash and tracking parameters. Redirects are missed, which counts the article twice.
 - **Counting** (`combine`): each app keeps its own minutes and words. A finished article counts once, for the app that finished it first, so Joey and FeedFlow add up to All. Joey's "mark as unread" takes its own finish back, and marking an article as read there needs a tenth of the words to be read in either app.
-- **Toggle**: Joey, FeedFlow or All. FeedFlow includes its other devices. The reader's footer doesn't follow it and always counts what was finished in this app on this device, so it stays quick and works without the folder.
+- **Toggle**: Joey, FeedFlow or All. FeedFlow includes its other devices. The reader's footer doesn't follow it and always counts what was read in this app on this device (`ReadingLog.getFooterStat`), so it stays quick and works without the folder. Only the footer includes the visit that is still going on; the stats page and the shared file have finished sessions only.
 
 The format and these rules are the same in Joey. Change them in both.

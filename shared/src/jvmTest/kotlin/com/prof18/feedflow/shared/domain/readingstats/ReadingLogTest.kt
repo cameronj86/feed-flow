@@ -2,6 +2,7 @@ package com.prof18.feedflow.shared.domain.readingstats
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.prof18.feedflow.core.model.FeedItemId
+import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.ReadingLogDB
@@ -151,14 +152,45 @@ class ReadingLogTest : KoinTestBase() {
     }
 
     @Test
-    fun `the footer counts articles finished today and this year`() = runTest(testDispatcher) {
-        listOf("2025-12-31T23:30", "2026-01-01T00:30", "2026-12-29T23:30", "2026-12-30T00:30").forEach { time ->
+    fun `the footer counts articles finished today, this week and this year`() = runTest(testDispatcher) {
+        listOf(
+            "2025-12-31T23:30",
+            "2026-01-01T00:30",
+            "2026-12-27T12:00", // a Sunday
+            "2026-12-29T23:30",
+            "2026-12-30T00:30",
+        ).forEach { time ->
             now = at(time)
             read(article(time, words = 100), minutes = 1)
         }
 
-        assertEquals(1, readingLog.countArticlesToday())
-        assertEquals(3, readingLog.countArticlesThisYear())
+        assertEquals(1, footerStat(ReaderFooterStat.ARTICLES_TODAY))
+        assertEquals(2, footerStat(ReaderFooterStat.ARTICLES_THIS_WEEK))
+        assertEquals(3, footerStat(ReaderFooterStat.ARTICLES_THIS_WEEK, firstDayOfWeek = 7))
+        assertEquals(4, footerStat(ReaderFooterStat.ARTICLES_THIS_YEAR))
+        assertNull(footerStat(ReaderFooterStat.NONE))
+    }
+
+    @Test
+    fun `the footer's minutes and words include the open article`() = runTest(testDispatcher) {
+        now = at("2026-12-29T12:00")
+        read(article("yesterday", words = 1_000), minutes = 5)
+        now = at("2026-12-30T12:00")
+        read(article("a", words = 400), minutes = 2)
+        assertEquals(2, footerStat(ReaderFooterStat.MINUTES_TODAY))
+        assertEquals(400, footerStat(ReaderFooterStat.WORDS_TODAY))
+
+        val session = readingLog.startSession(article("b", words = 1_000), WHOLE)
+        timeSource += 1.minutes
+        repeat(times = 2) {
+            assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY, articleWords = 1_000))
+            assertEquals(1_000, footerStat(ReaderFooterStat.WORDS_TODAY, articleWords = 1_000))
+        }
+
+        // The same numbers once it is logged
+        session.finish()
+        assertEquals(3, footerStat(ReaderFooterStat.MINUTES_TODAY))
+        assertEquals(1_000, footerStat(ReaderFooterStat.WORDS_TODAY))
     }
 
     @Test
@@ -301,6 +333,9 @@ class ReadingLogTest : KoinTestBase() {
         val joey = readingLog.getStats(ReadingSource.JOEY, StatsPeriod.WEEK, offset = 0, firstDayOfWeek = 1)
         assertTrue(joey.unreadFeeds.isEmpty())
     }
+
+    private suspend fun footerStat(stat: ReaderFooterStat, articleWords: Int = 0, firstDayOfWeek: Int = 1): Int? =
+        readingLog.getFooterStat(stat, articleWords, firstDayOfWeek)
 
     private suspend fun insertFeed(id: String, items: List<String>) {
         val feed = FeedSourceGenerator.feedSource(

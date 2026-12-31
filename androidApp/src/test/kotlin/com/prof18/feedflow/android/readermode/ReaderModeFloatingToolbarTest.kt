@@ -1,8 +1,11 @@
 package com.prof18.feedflow.android.readermode
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ReaderModeFloatingToolbarTest {
@@ -36,7 +40,7 @@ class ReaderModeFloatingToolbarTest {
     }
 
     @Test
-    fun `saving to Wallabag passes on the article's address`() {
+    fun `saving to Joey passes on the article's address`() {
         val saved = mutableListOf<String>()
         setToolbar(expanded = true, onSaveToWallabagClick = { saved += it })
 
@@ -46,11 +50,46 @@ class ReaderModeFloatingToolbarTest {
     }
 
     @Test
-    fun `there is no Wallabag button without an app to save to`() {
+    fun `there is no Joey button without an app to save to`() {
         setToolbar(expanded = true, onSaveToWallabagClick = null)
 
         compose.onNodeWithTag(ReaderModeE2eIds.BROWSER_BUTTON).assertExists()
         compose.onNodeWithTag(ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `the ribbon goes from previous to next, with the rest behind the menu`() {
+        setToolbar(expanded = true, onSaveToWallabagClick = {})
+
+        val positions = listOf(
+            ReaderModeE2eIds.PREVIOUS_BUTTON,
+            ReaderModeE2eIds.BROWSER_BUTTON,
+            ReaderModeE2eIds.BOOKMARK_BUTTON,
+            ReaderModeE2eIds.MORE_MENU_BUTTON,
+            ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+            ReaderModeE2eIds.NEXT_BUTTON,
+        ).map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot().left }
+        assertEquals(positions.sorted().distinct(), positions)
+
+        compose.onNodeWithText("Share").assertDoesNotExist()
+        compose.onNodeWithTag(ReaderModeE2eIds.MORE_MENU_BUTTON).performClick()
+        compose.onNodeWithText("Share").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w240dp-h800dp")
+    fun `buttons that don't fit are in the menu`() {
+        val saved = mutableListOf<String>()
+        setToolbar(expanded = true, onSaveToWallabagClick = { saved += it })
+
+        listOf(ReaderModeE2eIds.PREVIOUS_BUTTON, ReaderModeE2eIds.NEXT_BUTTON, ReaderModeE2eIds.BOOKMARK_BUTTON)
+            .forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        compose.onNodeWithTag(ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON).assertDoesNotExist()
+
+        compose.onNodeWithTag(ReaderModeE2eIds.MORE_MENU_BUTTON).performClick()
+        compose.onNodeWithTag(ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON).performClick()
+        assertEquals(listOf("https://example.com/article"), saved)
     }
 
     private fun setToolbar(expanded: Boolean, onSaveToWallabagClick: ((String) -> Unit)? = null) {

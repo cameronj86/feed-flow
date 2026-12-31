@@ -9,6 +9,7 @@ import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedItemUrlInfo
 import com.prof18.feedflow.core.model.ReaderFontFamily
+import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ShownContentSource
@@ -471,10 +472,12 @@ class ReaderModeViewModel internal constructor(
         settingsRepository.setReaderModeTitleFontSize(newTitleFontSize)
     }
 
-    fun showNextFooter() {
+    fun toggleFooter() {
         val settings = readerGestureSettingsState.value
-        settingsRepository.setReaderGestureSettings(settings.copy(footer = settings.footer.next()))
+        updateGestureSettings(settings.copy(isFooterVisible = !settings.isFooterVisible))
     }
+
+    fun updateGestureSettings(value: ReaderGestureSettings) = settingsRepository.setReaderGestureSettings(value)
 
     fun updateBookmarkStatus(feedItemId: FeedItemId, bookmarked: Boolean) {
         viewModelScope.launch {

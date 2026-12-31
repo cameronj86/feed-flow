@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedSource
+import com.prof18.feedflow.core.model.ReaderFooterStat
 import com.prof18.feedflow.core.model.ReaderModeData
 import com.prof18.feedflow.database.DatabaseHelper
 import com.prof18.feedflow.readinglog.db.Article_event
@@ -20,9 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -50,13 +54,17 @@ class ReadingLog internal constructor(
     // Outlives the reader, which is gone by the time its last session is saved
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
+    // Only used on the main thread, like the session itself
+    private var openSession: ReadingSession? = null
+
     fun startSession(article: ReaderModeData, viewport: ReadingViewport) = ReadingSession(
         article = article,
         startedAt = clock.now().toEpochMilliseconds(),
         start = timeSource.markNow(),
         viewport = viewport,
         save = { session -> save { write(session) } },
-    )
+        onFinish = { session -> if (openSession === session) openSession = null },
+    ).also { openSession = it }
 
     /** @param source only makes a difference with a shared folder */
     internal suspend fun getStats(
@@ -119,18 +127,44 @@ class ReadingLog internal constructor(
         }
     }
 
-    suspend fun countArticlesToday(): Int = countArticlesSince { today -> today }
-
-    suspend fun countArticlesThisYear(): Int = countArticlesSince { today -> LocalDate(today.year, 1, 1) }
+    /**
+     * A number for the reader's footer. Minutes and words include the visit that is still going on.
+     *
+     * @param articleWords the length of the open article
+     * @param firstDayOfWeek 1 for Monday to 7 for Sunday
+     */
+    suspend fun getFooterStat(stat: ReaderFooterStat, articleWords: Int, firstDayOfWeek: Int): Int? = when (stat) {
+        ReaderFooterStat.ARTICLES_TODAY -> countArticlesSince { today -> today }
+        ReaderFooterStat.ARTICLES_THIS_WEEK -> countArticlesSince { today ->
+            val daysIntoWeek = (today.dayOfWeek.isoDayNumber - firstDayOfWeek + DAYS_IN_WEEK) % DAYS_IN_WEEK
+            today.minus(daysIntoWeek, DateTimeUnit.DAY)
+        }
+        ReaderFooterStat.ARTICLES_THIS_YEAR -> countArticlesSince { today -> LocalDate(today.year, 1, 1) }
+        ReaderFooterStat.MINUTES_TODAY -> {
+            val savedMs = sumToday { since -> queries.sumActiveMsSince(since).executeAsOne() }
+            ((savedMs + (openSession?.activeMs ?: 0)) / MINUTE_MS).toInt()
+        }
+        ReaderFooterStat.WORDS_TODAY -> {
+            val savedWords = sumToday { since -> queries.sumWordsReadSince(since).executeAsOne() }
+            savedWords.toInt() + (openSession?.wordsRead(articleWords) ?: 0)
+        }
+        ReaderFooterStat.NONE -> null
+    }
 
     suspend fun countArticleWords(article: ReaderModeData): Int =
         withContext(dispatcher) { countWords(article.content) }
 
-    private suspend fun countArticlesSince(firstDay: (today: LocalDate) -> LocalDate): Int = withContext(dispatcher) {
+    private suspend fun countArticlesSince(firstDay: (today: LocalDate) -> LocalDate): Int =
+        sumSince(firstDay) { since -> queries.countEventsSince(LoggedEvent.READ, since).executeAsOne() }.toInt()
+
+    private suspend fun sumToday(query: (since: Long) -> Long): Long = sumSince({ today -> today }, query)
+
+    private suspend fun sumSince(
+        firstDay: (today: LocalDate) -> LocalDate,
+        query: (since: Long) -> Long,
+    ): Long = withContext(dispatcher) {
         val since = firstDay(clock.now().toLocalDateTime(timeZone()).date).atStartOfDayIn(timeZone())
-        mutex.withLock {
-            queries.countEventsSince(LoggedEvent.READ, since.toEpochMilliseconds()).executeAsOne().toInt()
-        }
+        mutex.withLock { query(since.toEpochMilliseconds()) }
     }
 
     /** For every page opened from the reader. */
@@ -248,6 +282,9 @@ class ReadingLog internal constructor(
         /** An article counts as read when its end was reached and at least half of its words were read. */
         const val READ_PROGRESS = 0.85
         const val READ_WORDS = 0.5
+
+        const val DAYS_IN_WEEK = 7
+        const val MINUTE_MS = 60_000L
     }
 }
 

@@ -53,16 +53,17 @@ class ReaderPageTest {
     }
 
     @Test
-    fun `the footer shows what is left`() {
+    fun `the footer shows how much is read and the time left`() {
         page.updateProgress()
         assertEquals(0f, page.progress)
 
         webView.scrollTo(0, 750)
         page.onScrolled()
         assertEquals(0.25f, page.progress)
-        assertEquals(75, percentLeft(0.25f))
-        assertEquals(1, percentLeft(0.999f))
-        assertEquals(0, percentLeft(1f))
+        assertEquals(0, percentRead(0f))
+        assertEquals(25, percentRead(0.25f))
+        assertEquals(99, percentRead(0.999f))
+        assertEquals(100, percentRead(1f))
 
         assertEquals(6, minutesLeft(progress = 0.25f, words = 1_600))
         assertEquals(1, minutesLeft(progress = 0.99f, words = 1_600))

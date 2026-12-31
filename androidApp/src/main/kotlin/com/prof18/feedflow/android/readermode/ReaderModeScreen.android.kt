@@ -90,7 +90,6 @@ import com.prof18.feedflow.core.model.AudioEnclosure
 import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.ReaderFontFamily
-import com.prof18.feedflow.core.model.ReaderFooter
 import com.prof18.feedflow.core.model.ReaderGestureSettings
 import com.prof18.feedflow.core.model.ReaderModeState
 import com.prof18.feedflow.core.model.ThemeMode
@@ -151,7 +150,8 @@ internal fun ReaderModeScreen(
     onOpenAudioEpisode: ((AudioEpisode) -> Unit)? = null,
     gestureSettings: ReaderGestureSettings = ReaderGestureSettings(),
     peekAdjacentArticle: (next: Boolean) -> FeedItem? = { null },
-    onShowNextFooter: () -> Unit = {},
+    onToggleFooter: () -> Unit = {},
+    onGestureSettingsChange: (ReaderGestureSettings) -> Unit = {},
 ) {
     val readerModeViewModel = koinViewModel<ReaderModeViewModel>()
     val articleReportState by readerModeViewModel.articleReportState.collectAsStateWithLifecycle()
@@ -176,6 +176,7 @@ internal fun ReaderModeScreen(
     val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
     val footerHeight = gestures.footerHeight(readerModeState)
     var showTextSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     val page = remember { ReaderPage() }
     var readyArticleId by remember { mutableStateOf<String?>(null) }
     val toolbarHeightPx = remember { MutableStateFlow(0) }
@@ -207,7 +208,7 @@ internal fun ReaderModeScreen(
                     zone = zone,
                     turnPage = turnPage,
                     showTextSettings = { showTextSettings = true },
-                    showNextFooter = onShowNextFooter,
+                    toggleFooter = onToggleFooter,
                 )
             },
         ) {
@@ -224,6 +225,7 @@ internal fun ReaderModeScreen(
                                 leaveReader = navigateBack,
                             )
                         },
+                        onShowSettings = { showSettings = true },
                         isDetailFullscreen = isDetailFullscreen,
                         onToggleDetailFullscreen = onToggleDetailFullscreen,
                     )
@@ -248,9 +250,9 @@ internal fun ReaderModeScreen(
                     )
                     ReaderFooterBar(
                         readerModeState = readerModeState,
-                        footer = gestures.footer,
+                        settings = gestures,
                         page = page,
-                        onClick = onShowNextFooter,
+                        onClick = onToggleFooter,
                         modifier = Modifier.align(Alignment.BottomCenter).zIndex(zIndex = 0.6f),
                     )
 
@@ -292,6 +294,8 @@ internal fun ReaderModeScreen(
                                 )
                             },
                             onSaveToWallabagClick = saveToWallabag,
+                            // With tap zones, a tap opens them
+                            showTextSettingsInMenu = !gestures.isTapZonesEnabled,
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
                                 if (isValidUrl(archiveUrl)) {
@@ -449,6 +453,13 @@ internal fun ReaderModeScreen(
                 onVerifyWebsite()
             },
         )
+        if (showSettings) {
+            ReaderSettingsSheet(
+                settings = gestureSettings,
+                onSettingsChange = onGestureSettingsChange,
+                onDismiss = { showSettings = false },
+            )
+        }
         fullscreenImageUrl?.let { imageUrl ->
             FullScreenImageOverlay(
                 imageUrl = imageUrl,
@@ -540,11 +551,11 @@ private fun ReaderGestureSettings.withAccessibleButtons(): ReaderGestureSettings
         context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
     }
     val hasTapZones = isTapZonesEnabled && !hasScreenReader
-    return copy(isTapZonesEnabled = hasTapZones, footer = if (hasTapZones) footer else ReaderFooter.HIDDEN)
+    return copy(isTapZonesEnabled = hasTapZones, isFooterVisible = isFooterVisible && hasTapZones)
 }
 
 private fun ReaderGestureSettings.footerHeight(state: ReaderModeState): Dp =
-    if (footer == ReaderFooter.HIDDEN || state !is ReaderModeState.Success) 0.dp else READER_FOOTER_HEIGHT
+    if (isFooterVisible && state is ReaderModeState.Success) READER_FOOTER_HEIGHT else 0.dp
 
 /** Keeps every scaffold inset and adds the height of the verification or save message above the content. */
 @Composable
