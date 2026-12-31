@@ -32,9 +32,11 @@ import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
 import com.prof18.feedflow.core.model.AccountConnectionUiState
 import com.prof18.feedflow.core.model.AccountSyncUIState
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.shared.presentation.model.ServerAccountError
 import com.prof18.feedflow.shared.presentation.model.serverAccountErrorMessage
+import com.prof18.feedflow.shared.presentation.model.untrustedCertificate
 
 @Composable
 fun FreshRssSyncContent(
@@ -45,6 +47,7 @@ fun FreshRssSyncContent(
     onBackClick: () -> Unit,
     onDisconnectClick: () -> Unit,
     onLoginErrorEdited: () -> Unit,
+    onTrustCertificate: (ServerCertificate) -> Unit,
     onLoginClick: (serverUrl: String, username: String, password: String) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHost: @Composable () -> Unit = {
@@ -102,6 +105,8 @@ fun FreshRssSyncContent(
                     errorField = loginError?.field,
                     onErrorEdited = onLoginErrorEdited,
                     onLoginClick = onLoginClick,
+                    untrustedCertificate = loginError?.untrustedCertificate(),
+                    onTrustCertificate = onTrustCertificate,
                 )
             }
 

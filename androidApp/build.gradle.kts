@@ -166,6 +166,7 @@ baselineProfile {
 dependencies {
     implementation(project(":shared"))
     implementation(project(":i18n"))
+    implementation(project(":feedSync:networkcore"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.io.coil.compose)
     implementation(libs.io.coil.network)
@@ -243,6 +244,7 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)
+    testImplementation(libs.ktor.client.core)
     testImplementation(libs.multiplatform.settings.test)
     testImplementation(libs.multiplatform.settings)
     testImplementation(libs.google.api.client)

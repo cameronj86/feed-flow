@@ -28,6 +28,7 @@ import com.prof18.feedflow.core.utils.AppConfig
 import com.prof18.feedflow.core.utils.AppEnvironment
 import com.prof18.feedflow.feedsync.googledrive.GoogleDriveAndroidDataSourceImpl
 import com.prof18.feedflow.feedsync.googledrive.GoogleDriveDataSourceAndroid
+import com.prof18.feedflow.feedsync.networkcore.NetworkSettings
 import com.prof18.feedflow.shared.data.SettingsRepository
 import com.prof18.feedflow.shared.data.WidgetSettingsRepository
 import com.prof18.feedflow.shared.di.getWith
@@ -69,6 +70,7 @@ open class FeedFlowApp : Application(), SingletonImageLoader.Factory {
     private val appForegroundState by inject<AppForegroundState>()
     private val browserManager by inject<BrowserManager>()
     private val pendingReadStatusActionRetrier by inject<PendingReadStatusActionRetrier>()
+    private val networkSettings by inject<NetworkSettings>()
     private val androidNotifier by inject<AndroidNotifier>()
     private val readNotificationResolver by inject<ReadNotificationResolver>()
     private val readNotificationLogger by inject<Logger>(parameters = { parametersOf("ReadNotifications") })
@@ -254,6 +256,7 @@ open class FeedFlowApp : Application(), SingletonImageLoader.Factory {
         return coilImageLoader(
             context = this@FeedFlowApp,
             debug = appEnvironment.isDebug(),
+            networkSettings = networkSettings,
         )
     }
 }

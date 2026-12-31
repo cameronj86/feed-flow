@@ -21,13 +21,8 @@ internal class TrustedServerImageFetcherFactory(
     )
 
     override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
-        val trustedServer = networkSettings.getTrustedCertificateServer() ?: return null
         val authority = data.authority?.takeIf { data.scheme == "https" } ?: return null
-        val isTrustedServer = authority == trustedServer || "$authority:$HTTPS_PORT" == trustedServer
-        return if (isTrustedServer) networkFetcherFactory.create(data, options, imageLoader) else null
-    }
-
-    private companion object {
-        const val HTTPS_PORT = 443
+        if (!networkSettings.hasTrustedCertificate(authority)) return null
+        return networkFetcherFactory.create(data, options, imageLoader)
     }
 }

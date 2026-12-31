@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 
 /**
- * A client for a server the user typed in. On desktop it also accepts the certificate the user chose to
+ * A client for a server the user typed in. On desktop and Android it also accepts the certificate the user chose to
  * trust, see [NetworkSettings.trustCertificate].
  */
 expect fun createServerHttpClient(

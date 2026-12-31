@@ -55,14 +55,23 @@ class NetworkSettings(
             certificate.sha256Fingerprint ==
             settings.getStringOrNull(SettingsField.TRUSTED_CERTIFICATE_SHA256.name)
 
-    /** The `host:port` whose certificate the user trusted. */
-    fun getTrustedCertificateServer(): String? =
+    /** Whether the user trusted a certificate of this server. [authority] is `host` or `host:port`. */
+    fun hasTrustedCertificate(authority: String): Boolean {
+        val server = getTrustedCertificateServer() ?: return false
+        return authority == server || "$authority:$HTTPS_PORT" == server
+    }
+
+    private fun getTrustedCertificateServer(): String? =
         settings.getStringOrNull(SettingsField.TRUSTED_CERTIFICATE_SERVER.name)
 
     fun deleteAll() {
         SettingsField.entries.forEach {
             settings.remove(it.name)
         }
+    }
+
+    private companion object {
+        const val HTTPS_PORT = 443
     }
 }
 

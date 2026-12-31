@@ -4,6 +4,7 @@ import com.prof18.feedflow.core.model.BazquxLoginFailure
 import com.prof18.feedflow.core.model.DataNotFound
 import com.prof18.feedflow.core.model.Failure
 import com.prof18.feedflow.core.model.NetworkFailure
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.i18n.FeedFlowStrings
 
@@ -17,6 +18,10 @@ sealed class ServerAccountError {
 
     data class Sync(override val failure: Failure) : ServerAccountError()
 }
+
+/** The certificate the user can review and trust, when that is why the login failed. */
+fun ServerAccountError.Login.untrustedCertificate(): ServerCertificate? =
+    (failure as? NetworkFailure.UntrustedCertificate)?.certificate
 
 enum class ServerLoginField { ServerUrl, Credentials }
 

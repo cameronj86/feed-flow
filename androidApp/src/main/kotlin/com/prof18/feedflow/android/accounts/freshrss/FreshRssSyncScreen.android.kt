@@ -41,6 +41,7 @@ internal fun FreshRssSyncScreen(
             viewModel.login(username, password, serverUrl)
         },
         onLoginErrorEdited = { loginError = null },
+        onTrustCertificate = viewModel::trustCertificate,
         onDisconnectClick = {
             viewModel.disconnect()
         },

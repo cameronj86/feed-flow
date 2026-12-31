@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.prof18.feedflow.android.ui.components.ConfirmationDialog
 import com.prof18.feedflow.android.ui.style.Spacing
 import com.prof18.feedflow.android.ui.utils.LocalFeedFlowStrings
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.shared.presentation.model.ServerLoginField
 
 /** The login form of the services that own their feeds. A null [serverUrlHint] means no Server URL field. */
@@ -58,14 +59,18 @@ fun ServerLoginForm(
     onErrorEdited: () -> Unit,
     onLoginClick: (serverUrl: String, username: String, password: String) -> Unit,
     modifier: Modifier = Modifier,
+    untrustedCertificate: ServerCertificate? = null,
+    onTrustCertificate: (ServerCertificate) -> Unit = {},
 ) {
     val strings = LocalFeedFlowStrings.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val form = remember { LoginFormState(hasServerUrl = serverUrlHint != null) }
     var showReplaceWarning by remember { mutableStateOf(false) }
+    var isCertificateReviewed by remember { mutableStateOf(false) }
 
     fun submit() {
         keyboardController?.hide()
+        isCertificateReviewed = false
         onLoginClick(form.serverUrl, form.username, form.password)
     }
 
@@ -158,6 +163,37 @@ fun ServerLoginForm(
             isDestructive = true,
         )
     }
+
+    CertificateTrustDialog(
+        certificate = untrustedCertificate.takeUnless { isCertificateReviewed },
+        onTrust = {
+            onTrustCertificate(it)
+            submit()
+        },
+        onDismiss = { isCertificateReviewed = true },
+    )
+}
+
+@Composable
+private fun CertificateTrustDialog(
+    certificate: ServerCertificate?,
+    onTrust: (ServerCertificate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (certificate == null) return
+    val strings = LocalFeedFlowStrings.current
+    ConfirmationDialog(
+        title = strings.serverCertificateTrustTitle,
+        message = strings.serverCertificateTrustMessage(
+            certificate.server,
+            certificate.issuedTo,
+            certificate.sha256Fingerprint,
+        ),
+        confirmButtonText = strings.serverCertificateTrustButton,
+        onConfirm = { onTrust(certificate) },
+        onDismiss = onDismiss,
+        isDestructive = true,
+    )
 }
 
 @Composable

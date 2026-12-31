@@ -82,6 +82,7 @@ class AccountsContentTest {
                 onBackClick = {},
                 onDisconnectClick = {},
                 onLoginErrorEdited = {},
+                onTrustCertificate = {},
                 onLoginClick = { _, _, _ -> },
             )
         }
