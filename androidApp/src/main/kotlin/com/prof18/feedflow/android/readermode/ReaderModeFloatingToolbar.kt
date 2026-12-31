@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoveToInbox
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Share
@@ -144,6 +145,7 @@ fun ReaderModeFloatingToolbar(
     modifier: Modifier = Modifier,
     isVisible: Boolean = true,
     audioContent: (@Composable () -> Unit)? = null,
+    onSaveToWallabagClick: ((String) -> Unit)? = null,
 ) {
     var showOverflowMenu by remember { mutableStateOf(false) }
     val strings = LocalFeedFlowStrings.current
@@ -164,6 +166,8 @@ fun ReaderModeFloatingToolbar(
     val id = readerModeState.getId
     val latestOpenInBrowser by rememberUpdatedState(openInBrowser)
     val latestOnShareClick by rememberUpdatedState(onShareClick)
+    val latestOnSaveToWallabagClick by rememberUpdatedState(onSaveToWallabagClick)
+    val canSaveToWallabag = onSaveToWallabagClick != null
     val latestOnArchiveClick by rememberUpdatedState(onArchiveClick)
     val latestOnCommentsClick by rememberUpdatedState(onCommentsClick)
     val latestOnToggleContentSource by rememberUpdatedState(onToggleContentSource)
@@ -184,8 +188,8 @@ fun ReaderModeFloatingToolbar(
     val isContentVisible = expanded && readerModeState !is ReaderModeState.Loading
 
     // Build action lists regardless of isContentVisible so AnimatedVisibility can animate exit
-    // Order: Browser, Share | < > | Bookmark, Comments, Archive, Text Settings, RSS Content
-    val leadingActions = remember(readerModeState, strings, url) {
+    // Order: Browser, Wallabag, Share | < > | Bookmark, Comments, Archive, Text Settings, RSS Content
+    val leadingActions = remember(readerModeState, strings, url, canSaveToWallabag) {
         buildList {
             if (readerModeState !is ReaderModeState.Loading && url != null) {
                 add(
@@ -196,6 +200,16 @@ fun ReaderModeFloatingToolbar(
                         onClick = { latestOpenInBrowser(url) },
                     ),
                 )
+                if (canSaveToWallabag) {
+                    add(
+                        ToolbarAction(
+                            icon = Icons.Default.MoveToInbox,
+                            label = strings.readerModeSaveToWallabag,
+                            testTag = ReaderModeE2eIds.SAVE_TO_WALLABAG_BUTTON,
+                            onClick = { latestOnSaveToWallabagClick?.invoke(url) },
+                        ),
+                    )
+                }
                 add(
                     ToolbarAction(
                         icon = Icons.Default.Share,

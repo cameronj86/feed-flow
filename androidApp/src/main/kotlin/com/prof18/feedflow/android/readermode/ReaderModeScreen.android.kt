@@ -169,6 +169,7 @@ internal fun ReaderModeScreen(
     val fontScriptJob = remember { mutableStateOf<Job?>(null) }
     val showingFallbackWebsite = readerModeState.showsFallbackWebsite(verificationState)
     var fullscreenImageUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val wallabagApp = remember(context, readerModeState.getId) { WallabagLauncher.findApp(context) }
     val gestures = gestureSettings.withAccessibleButtons()
     val buttons = rememberReaderButtonsState(gestures.isTapZonesEnabled, readerModeState)
     val footerHeight = gestures.footerHeight(readerModeState)
@@ -286,6 +287,9 @@ internal fun ReaderModeScreen(
                                     title = title,
                                     url = url,
                                 )
+                            },
+                            onSaveToWallabagClick = wallabagApp?.let { app ->
+                                { url -> WallabagLauncher.save(context, app, url) }
                             },
                             onArchiveClick = { articleUrl ->
                                 val archiveUrl = getArchiveISUrl(articleUrl)
