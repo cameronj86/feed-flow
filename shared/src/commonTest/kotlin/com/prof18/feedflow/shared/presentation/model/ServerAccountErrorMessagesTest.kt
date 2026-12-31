@@ -3,6 +3,7 @@ package com.prof18.feedflow.shared.presentation.model
 import com.prof18.feedflow.core.model.DataNotFound
 import com.prof18.feedflow.core.model.Failure
 import com.prof18.feedflow.core.model.NetworkFailure
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.i18n.EnFeedFlowStrings
 import kotlin.test.Test
@@ -39,10 +40,20 @@ class ServerAccountErrorMessagesTest {
 
     @Test
     fun `an untrusted certificate has its own message`() = assertError(
-        failure = NetworkFailure.UntrustedCertificate,
+        failure = NetworkFailure.UntrustedCertificate(),
         account = SyncAccounts.MINIFLUX,
         field = ServerLoginField.ServerUrl,
         message = "Couldn’t verify the server’s certificate. Self-signed certificates aren’t supported.",
+    )
+
+    @Test
+    fun `a certificate that can be trusted points to signing in again`() = assertError(
+        failure = NetworkFailure.UntrustedCertificate(
+            ServerCertificate(server = "rss.lan:443", issuedTo = "CN=rss.lan", sha256Fingerprint = "AB:CD"),
+        ),
+        account = SyncAccounts.FRESH_RSS,
+        field = ServerLoginField.ServerUrl,
+        message = "Couldn’t verify the server’s certificate. Connect again to review it.",
     )
 
     @Test

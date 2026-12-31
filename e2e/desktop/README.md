@@ -43,6 +43,7 @@ The app reads these properties only in debug builds. A passing test deletes its 
 
 ## Known limitations
 
+- The "Trust this certificate?" dialog at FreshRSS and Miniflux sign-in has no flow, because the fixture server speaks plain HTTP only. `GReaderClientCertificateTest` covers it against a real HTTPS server, `CertificateTrustDialogTest` the dialog and `DesktopImageLoaderTest` the feed icons.
 - Menu-bar keyboard shortcuts (for example Cmd+N for Add feed) do not reach the app: Spectre sends synthetic keys to the Compose window, and the native macOS menu bar does not see them. Keys handled inside a window, such as Escape, Enter, the arrow keys and the Cmd+W close shortcut, work. `Flow.closeWindow` sends Cmd+W, which goes to the focused window, so call it right after acting in the window it closes.
 - Spectre's attach API has no secondary click. Sidebar feed and category menus open with Shift+F10 on the focused row (`Flow.openSidebarMenu`). Search-result menus open the same way after Tab moves focus from the query field to the row (`Flow.openSearchResultMenu`). Article list menus are not covered yet: clicking a row moves focus into the reader pane. Escape returns focus from the reader to the open article's row (DSK-010), but no flow opens an article menu from there yet.
 - DSK-010 runs in the two-pane layout only. Escape in the single-pane layout (reader as its own screen) and in reader fullscreen is checked by hand, because Spectre cannot resize the window.

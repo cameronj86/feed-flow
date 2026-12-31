@@ -7,11 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.TextFieldValue
 import com.prof18.feedflow.core.model.AccountConnectionUiState
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.i18n.FeedFlowStrings
 import com.prof18.feedflow.shared.presentation.model.ServerAccountError
 import com.prof18.feedflow.shared.presentation.model.ServerLoginField
 import com.prof18.feedflow.shared.presentation.model.serverAccountErrorMessage
+import com.prof18.feedflow.shared.presentation.model.untrustedCertificate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 
@@ -28,6 +30,7 @@ internal class CredentialsState(internal val ownerScope: CoroutineScope? = null)
     var authCodeReady by mutableStateOf(false)
     var connectionError by mutableStateOf<String?>(null)
     var connectionErrorField by mutableStateOf<ServerLoginField?>(null)
+    var untrustedCertificate by mutableStateOf<ServerCertificate?>(null)
     var connectionErrorRevision by mutableIntStateOf(0)
 
     /**
@@ -79,6 +82,7 @@ internal class CredentialsState(internal val ownerScope: CoroutineScope? = null)
         authCodeReady = false
         connectionError = null
         connectionErrorField = null
+        untrustedCertificate = null
     }
 }
 
@@ -92,6 +96,7 @@ internal fun CredentialsState.onServerAccountError(
         is ServerAccountError.Login -> {
             connectionError = message
             connectionErrorField = error.field
+            untrustedCertificate = error.untrustedCertificate()
         }
         is ServerAccountError.Sync -> syncError = message
     }

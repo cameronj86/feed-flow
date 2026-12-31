@@ -13,6 +13,7 @@ import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedSource
 import com.prof18.feedflow.core.model.FeedSourceCategory
 import com.prof18.feedflow.core.model.NetworkFailure
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.core.model.error
 import com.prof18.feedflow.core.model.isError
@@ -96,6 +97,10 @@ class GReaderRepository internal constructor(
                 clearAccountData()
             }
         }
+
+    /** The next [login] and the syncs after it accept this certificate from its server. */
+    fun trustServerCertificate(certificate: ServerCertificate) =
+        networkSettings.trustCertificate(certificate)
 
     private suspend fun clearAccountData() {
         changedItemIds.value = emptySet()

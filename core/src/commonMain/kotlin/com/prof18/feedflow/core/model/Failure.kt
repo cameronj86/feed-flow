@@ -5,7 +5,8 @@ sealed class Failure
 sealed class NetworkFailure : Failure() {
     data object NoConnection : NetworkFailure()
 
-    data object UntrustedCertificate : NetworkFailure()
+    /** [certificate] is null where the platform cannot offer to trust it. */
+    data class UntrustedCertificate(val certificate: ServerCertificate? = null) : NetworkFailure()
 
     data object ServerFailure : NetworkFailure()
 

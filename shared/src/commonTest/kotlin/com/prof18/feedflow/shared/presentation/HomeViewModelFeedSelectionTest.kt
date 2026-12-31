@@ -110,6 +110,99 @@ class HomeViewModelFeedSelectionTest : KoinTestBase() {
             assertEquals("B", viewModel.nextFeedTitle())
         }
 
+    @Test
+    fun `moving to the next feed marks the articles left on screen as read`() = runTest(testDispatcher) {
+        settingsRepository.setMarkFeedAsReadWhenScrolling(true)
+        val viewModel = openFirstOfTwoFeeds()
+        viewModel.showArticles(0..1)
+        viewModel.showArticles(2..4)
+        // Resets the scroll tracking without moving the list
+        viewModel.updateBookmarkStatus(FeedItemId("first-3"), bookmarked = true)
+        advanceUntilIdle()
+
+        viewModel.onNavigateToNextFeed()
+        advanceUntilIdle()
+
+        assertEquals("last", (viewModel.currentFeedFilter.value as FeedFilter.Source).feedSource.id)
+        assertEquals((0..4).map { "first-$it" }, readArticleIds())
+    }
+
+    @Test
+    fun `moving to the next feed marks a feed too short to scroll as read`() = runTest(testDispatcher) {
+        settingsRepository.setMarkFeedAsReadWhenScrolling(true)
+        val viewModel = openFirstOfTwoFeeds()
+        viewModel.showArticles(0..4)
+
+        viewModel.onNavigateToNextFeed()
+        advanceUntilIdle()
+
+        assertEquals((0..4).map { "first-$it" }, readArticleIds())
+    }
+
+    @Test
+    fun `moving to the next feed marks nothing when mark as read when scrolling is off`() =
+        runTest(testDispatcher) {
+            settingsRepository.setMarkFeedAsReadWhenScrolling(false)
+            val viewModel = openFirstOfTwoFeeds()
+            viewModel.showArticles(0..4)
+
+            viewModel.onNavigateToNextFeed()
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), readArticleIds())
+        }
+
+    @Test
+    fun `moving to the next feed leaves a feed kept unread when scrolling alone`() = runTest(testDispatcher) {
+        settingsRepository.setMarkFeedAsReadWhenScrolling(true)
+        val viewModel = openFirstOfTwoFeeds()
+        databaseHelper.setKeepUnreadOnScroll("first", true)
+        advanceUntilIdle()
+        viewModel.showArticles(0..4)
+
+        viewModel.onNavigateToNextFeed()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), readArticleIds())
+    }
+
+    @Test
+    fun `picking another feed by hand leaves the articles on screen unread`() = runTest(testDispatcher) {
+        settingsRepository.setMarkFeedAsReadWhenScrolling(true)
+        val viewModel = openFirstOfTwoFeeds()
+        viewModel.showArticles(0..4)
+
+        viewModel.onFeedFilterSelected(FeedFilter.Source(createFeedSource("last")))
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), readArticleIds())
+    }
+
+    private suspend fun TestScope.openFirstOfTwoFeeds(): HomeViewModel {
+        val firstFeed = createFeedSource("first")
+        val lastFeed = createFeedSource("last")
+        databaseHelper.insertFeedSource(listOf(firstFeed, lastFeed).map { it.toParsedFeedSource() })
+        databaseHelper.insertFeedItems(
+            buildFeedItemsForSource(firstFeed, count = 5, startTimestamp = 9000) +
+                buildFeedItemsForSource(lastFeed, count = 2, startTimestamp = 2000),
+            lastSyncTimestamp = 0,
+        )
+        val viewModel = get<HomeViewModel>()
+        viewModel.onFeedFilterSelected(FeedFilter.Source(firstFeed))
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    private fun HomeViewModel.showArticles(range: IntRange) =
+        onVisibleFeedItemsChanged(range.map { VisibleFeedItem(id = "first-$it", index = it) })
+
+    private suspend fun readArticleIds(): List<String> = databaseHelper.getFeedItems(
+        feedFilter = FeedFilter.Read,
+        pageSize = 10,
+        showReadItems = true,
+        sortOrder = FeedOrder.NEWEST_FIRST,
+    ).map { it.url_hash }
+
     private fun HomeViewModel.nextFeedTitle(): String? =
         (nextFeedPreviewState.value as? NextFeedPreviewState.NextFeedPreviewEnabledState)?.title
 

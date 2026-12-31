@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.prof18.feedflow.core.domain.DateFormatter
 import com.prof18.feedflow.core.model.AccountConnectionUiState
 import com.prof18.feedflow.core.model.AccountSyncUIState
+import com.prof18.feedflow.core.model.ServerCertificate
 import com.prof18.feedflow.core.model.SyncAccounts
 import com.prof18.feedflow.core.model.fold
 import com.prof18.feedflow.feedsync.greader.domain.GReaderRepository
@@ -101,6 +102,8 @@ class MinifluxSyncViewModel internal constructor(
             )
         }
     }
+
+    fun trustCertificate(certificate: ServerCertificate) = gReaderRepository.trustServerCertificate(certificate)
 
     private fun getSyncState(): AccountSyncUIState {
         return when {

@@ -116,6 +116,7 @@ kotlin {
                 implementation(libs.jsystem.theme.detector)
                 implementation(project(":shared"))
                 implementation(project(":database"))
+                implementation(project(":feedSync:networkcore"))
                 implementation(libs.sqldelight.runtime)
                 implementation(compose.desktop.currentOs) {
                     exclude(group = "org.jetbrains.compose.material", module = "material")

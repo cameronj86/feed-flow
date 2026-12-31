@@ -41,6 +41,21 @@ appId: com.prof18.feedflow.debug
 - assertNotVisible:
     id: article_row_e2e_article_duplicate_title
 
+# The article that was still on screen can't scroll out of the list, so the pull marks it as read.
+- tapOn:
+    id: drawer_menu_button
+- scrollUntilVisible:
+    element:
+      id: drawer_read
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: drawer_read
+- extendedWaitUntil:
+    visible:
+      id: article_row_e2e_article_duplicate_title
+    timeout: 10000
+
 # The Next feed button in the list footer does the same without the gesture.
 - openLink: feedflow://e2e/reset-and-seed?profile=content-rich
 - extendedWaitUntil:

@@ -41,6 +41,7 @@ internal fun MinifluxSyncScreen(
             viewModel.login(username, password, serverUrl)
         },
         onLoginErrorEdited = { loginError = null },
+        onTrustCertificate = viewModel::trustCertificate,
         onDisconnectClick = {
             viewModel.disconnect()
         },

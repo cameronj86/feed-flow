@@ -35,6 +35,7 @@ object DI {
                         coilImageLoader(
                             context = PlatformContext.INSTANCE,
                             debug = appConfig.appEnvironment.isDebug(),
+                            networkSettings = get(),
                             diskCacheDirectory = imageCacheDirectory(appConfig.appEnvironment),
                         )
                     }
