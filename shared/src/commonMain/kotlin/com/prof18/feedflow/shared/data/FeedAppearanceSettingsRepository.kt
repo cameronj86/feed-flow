@@ -52,6 +52,9 @@ class FeedAppearanceSettingsRepository(
     private val feedOrderMutableFlow = MutableStateFlow(getFeedOrder())
     val feedOrder: StateFlow<FeedOrder> = feedOrderMutableFlow.asStateFlow()
 
+    private val readListOrderMutableFlow = MutableStateFlow(getReadListOrder())
+    val readListOrder: StateFlow<FeedOrder> = readListOrderMutableFlow.asStateFlow()
+
     fun getHideUnreadDot(): Boolean =
         settings.getBoolean(FeedAppearanceSettingsFields.HIDE_UNREAD_DOT.name, false)
 
@@ -186,6 +189,16 @@ class FeedAppearanceSettingsRepository(
         feedOrderMutableFlow.update { order }
     }
 
+    // Kept apart from the feed order, because the Read list is sorted by the date the articles were read.
+    fun getReadListOrder(): FeedOrder =
+        settings.getString(FeedAppearanceSettingsFields.READ_LIST_ORDER.name, FeedOrder.NEWEST_FIRST.name)
+            .let { FeedOrder.valueOf(it) }
+
+    fun setReadListOrder(order: FeedOrder) {
+        settings[FeedAppearanceSettingsFields.READ_LIST_ORDER.name] = order.name
+        readListOrderMutableFlow.update { order }
+    }
+
     fun getFeedLayout(): FeedLayout {
         val storedLayout = settings.getString(FeedAppearanceSettingsFields.FEED_LAYOUT.name, FeedLayout.LIST.name)
         if (storedLayout == FeedLayout.GRID.name) {
@@ -233,6 +246,7 @@ private fun FeedLayout.normalizeForFeedListSetting(): FeedLayout =
 
 private enum class FeedAppearanceSettingsFields {
     FEED_ORDER,
+    READ_LIST_ORDER,
     REMOVE_TITLE_FROM_DESCRIPTION,
     HIDE_DESCRIPTION,
     FEED_LIST_FONT_SCALE_FACTOR,

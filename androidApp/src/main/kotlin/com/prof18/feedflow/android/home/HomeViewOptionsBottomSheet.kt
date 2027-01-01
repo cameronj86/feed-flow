@@ -45,7 +45,11 @@ fun HomeViewOptionsBottomSheet(
                 .padding(bottom = Spacing.regular),
         ) {
             Text(
-                text = strings.settingsFeedOrderTitle,
+                text = if (state.isSortedByReadDate) {
+                    strings.settingsReadListOrderTitle
+                } else {
+                    strings.settingsFeedOrderTitle
+                },
                 modifier = Modifier.padding(bottom = Spacing.small),
             )
 

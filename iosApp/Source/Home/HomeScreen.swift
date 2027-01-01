@@ -60,7 +60,8 @@ struct HomeScreen: View {
 
     @State private var viewMenuState = HomeViewMenuState(
         feedOrder: .newestFirst,
-        showReadArticlesTimeline: false
+        showReadArticlesTimeline: false,
+        isSortedByReadDate: false
     )
 
     @Binding var toggleListScroll: Bool

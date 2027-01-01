@@ -104,7 +104,11 @@ class HomeFloatingToolbarTest {
                         onImportExportClick = { clicks += "import" },
                         onEditFeedClick = {},
                         onBackupClick = {},
-                        viewMenuState = HomeViewMenuState(FeedOrder.NEWEST_FIRST, showReadArticlesTimeline = false),
+                        viewMenuState = HomeViewMenuState(
+                            feedOrder = FeedOrder.NEWEST_FIRST,
+                            showReadArticlesTimeline = false,
+                            isSortedByReadDate = false,
+                        ),
                         onFeedOrderChange = {},
                         onShowReadArticlesTimelineChange = {},
                     )

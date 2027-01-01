@@ -183,6 +183,7 @@ class E2eSeedRunner internal constructor(
         settingsRepository.setReaderContentCacheVersion(ReaderContentCacheMigration.CURRENT_VERSION)
 
         feedAppearanceSettingsRepository.setFeedOrder(FeedOrder.NEWEST_FIRST)
+        feedAppearanceSettingsRepository.setReadListOrder(FeedOrder.NEWEST_FIRST)
         feedAppearanceSettingsRepository.setRemoveTitleFromDescription(false)
         feedAppearanceSettingsRepository.setHideDescription(false)
         feedAppearanceSettingsRepository.setFeedListFontScaleFactor(0)

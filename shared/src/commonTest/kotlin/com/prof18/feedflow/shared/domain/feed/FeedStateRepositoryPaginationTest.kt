@@ -1,6 +1,7 @@
 package com.prof18.feedflow.shared.domain.feed
 
 import app.cash.sqldelight.db.SqlDriver
+import com.prof18.feedflow.core.model.FeedFilter
 import com.prof18.feedflow.core.model.FeedItem
 import com.prof18.feedflow.core.model.FeedItemId
 import com.prof18.feedflow.core.model.FeedOrder
@@ -22,6 +23,9 @@ import org.koin.dsl.module
 import org.koin.test.inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class FeedStateRepositoryPaginationTest : KoinTestBase() {
 
@@ -197,6 +201,67 @@ class FeedStateRepositoryPaginationTest : KoinTestBase() {
 
         val expectedIds = items.map { it.id }.subList(0, PAGE_SIZE)
         assertEquals(expectedIds, feedStateRepository.feedState.value.map { it.id })
+    }
+
+    @Test
+    fun `the Read list starts with the article read last and ignores the timeline order`() = runTest {
+        val items = List(3) { index -> unreadItem(index, pubDate = BASE_PUB_DATE + index * PUB_DATE_STEP) }
+        seed(items, feedOrder = FeedOrder.OLDEST_FIRST)
+        val readOrder = listOf("item-001", "item-002", "item-000")
+        readOrder.forEachIndexed { index, id -> markAsReadAt(id, readAt = index + 1L) }
+
+        feedStateRepository.updateFeedFilter(FeedFilter.Read)
+        assertEquals(readOrder.reversed(), feedStateRepository.feedState.value.map { it.id })
+
+        feedAppearanceSettingsRepository.setReadListOrder(FeedOrder.OLDEST_FIRST)
+        feedStateRepository.getFeeds()
+        assertEquals(readOrder, feedStateRepository.feedState.value.map { it.id })
+        assertEquals(FeedOrder.OLDEST_FIRST, feedAppearanceSettingsRepository.getFeedOrder())
+    }
+
+    @Test
+    fun `marking as read stores the current time and reading again moves the article up`() = runTest {
+        seed(List(2) { index -> unreadItem(index, pubDate = BASE_PUB_DATE) })
+        databaseHelper.updateReadStatus(FeedItemId("item-000"), isRead = true)
+        markAsReadAt("item-001", readAt = 1L)
+
+        val before = Clock.System.now().toEpochMilliseconds()
+        databaseHelper.updateReadStatus(FeedItemId("item-001"), isRead = false)
+        databaseHelper.updateReadStatus(FeedItemId("item-001"), isRead = true)
+        val after = Clock.System.now().toEpochMilliseconds()
+
+        val readAt = databaseHelper.getFeedItems(FeedFilter.Read, FEED_DB_PAGE_SIZE, true, FeedOrder.NEWEST_FIRST)
+            .first { it.url_hash == "item-001" }
+            .read_at
+        // julianday has millisecond precision, give or take the rounding.
+        assertTrue(assertNotNull(readAt) in (before - 2)..(after + 2))
+    }
+
+    @Test
+    fun `loadMoreFeeds pages through the Read list without gaps in both orders`() = runTest {
+        val dated = List(PAGE_SIZE) { index -> unreadItem(index, pubDate = BASE_PUB_DATE - index * PUB_DATE_STEP) }
+        val undated = List(PAGE_SIZE) { index -> undatedItem(index) }
+        seed(dated + undated)
+        // Marked together, so they share a date and fall back to the publish date and the id.
+        databaseHelper.updateReadStatus((dated + undated).map { FeedItemId(it.id) }, isRead = true)
+        // As if read before the date was recorded.
+        failableDriver.execute(null, "UPDATE feed_item SET read_at = NULL WHERE url_hash LIKE '%5'", 0)
+
+        val lists = FeedOrder.entries.map { order ->
+            feedAppearanceSettingsRepository.setReadListOrder(order)
+            feedStateRepository.updateFeedFilter(FeedFilter.Read)
+            repeat(3) { feedStateRepository.loadMoreFeeds() }
+            feedStateRepository.feedState.value.map { it.id }
+        }
+
+        val (withDate, withoutDate) = (dated + undated.reversed()).map { it.id }.partition { !it.endsWith("5") }
+        assertEquals(withDate + withoutDate, lists[FeedOrder.entries.indexOf(FeedOrder.NEWEST_FIRST)])
+        assertEquals((withDate + withoutDate).reversed(), lists[FeedOrder.entries.indexOf(FeedOrder.OLDEST_FIRST)])
+    }
+
+    private suspend fun markAsReadAt(id: String, readAt: Long) {
+        databaseHelper.updateReadStatus(FeedItemId(id), isRead = true)
+        failableDriver.execute(null, "UPDATE feed_item SET read_at = $readAt WHERE url_hash = '$id'", 0)
     }
 
     private suspend fun markCurrentPageAsReadInDb() {

@@ -156,14 +156,24 @@ class HomeViewModel internal constructor(
 
     val viewMenuState: StateFlow<HomeViewMenuState> = combine(
         feedAppearanceSettingsRepository.feedOrder,
+        feedAppearanceSettingsRepository.readListOrder,
         settingsRepository.showReadArticlesTimelineFlow,
-    ) { order, showRead -> HomeViewMenuState(order, showRead) }
+        feedStateRepository.currentFeedFilter,
+    ) { feedOrder, readListOrder, showRead, feedFilter ->
+        val isReadList = feedFilter == FeedFilter.Read
+        HomeViewMenuState(
+            feedOrder = if (isReadList) readListOrder else feedOrder,
+            showReadArticlesTimeline = showRead,
+            isSortedByReadDate = isReadList,
+        )
+    }
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
             HomeViewMenuState(
                 feedOrder = feedAppearanceSettingsRepository.getFeedOrder(),
                 showReadArticlesTimeline = settingsRepository.getShowReadArticlesTimeline(),
+                isSortedByReadDate = false,
             ),
         )
 
@@ -718,7 +728,11 @@ class HomeViewModel internal constructor(
 
     fun updateFeedOrder(order: com.prof18.feedflow.core.model.FeedOrder) {
         launchAfterFlushingScrollReadState {
-            feedAppearanceSettingsRepository.setFeedOrder(order)
+            if (feedStateRepository.currentFeedFilter.value == FeedFilter.Read) {
+                feedAppearanceSettingsRepository.setReadListOrder(order)
+            } else {
+                feedAppearanceSettingsRepository.setFeedOrder(order)
+            }
             feedStateRepository.getFeeds()
         }
     }
